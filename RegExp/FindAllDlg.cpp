@@ -128,7 +128,7 @@ FindOptions CFindAllDlg::UpdateOptions() {
         options |= FindOptions::MatchCase;
 
     AppSettings::Get().Find(options);
-    return options;
+    return AppSettings::Get().SearchOptions();
 }
 
 LRESULT CFindAllDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {

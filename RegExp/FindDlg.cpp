@@ -46,7 +46,7 @@ bool CFindDlg::ResultsMatch() const {
     CString text;
     GetDlgItemText(IDC_TEXT, text);
     std::lock_guard lock(m_ResultsLock);
-    return !m_Results.empty() && text == m_ResultsText && AppSettings::Get().Find() == m_ResultsOptions;
+    return !m_Results.empty() && text == m_ResultsText && AppSettings::Get().SearchOptions() == m_ResultsOptions;
 }
 
 void CFindDlg::ShowResult(size_t index) {
@@ -104,7 +104,7 @@ FindOptions CFindDlg::UpdateOptions() {
         options |= FindOptions::MatchCase;
 
     AppSettings::Get().Find(options);
-    return options;
+    return AppSettings::Get().SearchOptions();
 }
 
 LRESULT CFindDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {

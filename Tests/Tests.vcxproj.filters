@@ -87,6 +87,9 @@
     <ClCompile Include="RegAddExportTests.cpp">
       <Filter>Tests</Filter>
     </ClCompile>
+    <ClCompile Include="SearchBenchmark.cpp">
+      <Filter>Tests</Filter>
+    </ClCompile>
     <ClCompile Include="CopyTests.cpp">
       <Filter>Tests</Filter>
     </ClCompile>

@@ -27,6 +27,7 @@ struct AppSettings : Settings {
 		SETTING(SingleInstance, 0, SettingType::Bool);
 		SETTING(AutoRefresh, 0, SettingType::Bool);
 		SETTING(DecimalNumbers, 0, SettingType::Bool);
+		SETTING(SkipDuplicateKeys, 0, SettingType::Bool);
 		SETTING(Find, FindOptions::SearchKeys | FindOptions::SearchValues | FindOptions::SearchData | FindOptions::SearchStdRegistry | FindOptions::SearchSelected, SettingType::Int32);
 	END_SETTINGS
 
@@ -48,6 +49,15 @@ struct AppSettings : Settings {
 	DEF_SETTING(SingleInstance, int)
 	DEF_SETTING(AutoRefresh, int)
 	DEF_SETTING(DecimalNumbers, int)
+	DEF_SETTING(SkipDuplicateKeys, int)
+
+	// the Find options, with Options / Skip Duplicate Keys in Searches
+	FindOptions SearchOptions() {
+		auto options = Find();
+		if (SkipDuplicateKeys())
+			options |= FindOptions::SkipDuplicates;
+		return options;
+	}
 	DEF_SETTING(ViewAddressBar, int)
 	DEF_SETTING(ViewToolBar, int)
 	DEF_SETTING(ViewStatusBar, int)

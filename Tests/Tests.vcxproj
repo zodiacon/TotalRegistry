@@ -125,6 +125,7 @@
     <!-- tests -->
     <ClCompile Include="CommandLineTests.cpp" />
     <ClCompile Include="CopyTests.cpp" />
+    <ClCompile Include="SearchBenchmark.cpp" />
     <ClCompile Include="RegAddExportTests.cpp" />
     <ClCompile Include="KeyBackupTests.cpp" />
     <ClCompile Include="KeyWatcherTests.cpp" />

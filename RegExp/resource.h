@@ -219,6 +219,7 @@
 #define ID_GOTOHIVE_LOCALMACHINE        32889
 #define ID_GOTOHIVE_CLASSESROOT         32890
 #define ID_OPTIONS_AUTOREFRESH          32891
+#define ID_OPTIONS_SKIPDUPLICATEKEYS    32903
 #define ID_VIEW_DECIMALNUMBERS          32892
 #define ID_TOOLS_SNAPSHOTS              32893
 #define ID_TOOLS_MONITOR                32894
@@ -231,7 +232,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        187
-#define _APS_NEXT_COMMAND_VALUE         32903
+#define _APS_NEXT_COMMAND_VALUE         32904
 #define _APS_NEXT_CONTROL_VALUE         1069
 #define _APS_NEXT_SYMED_VALUE           115
 #endif

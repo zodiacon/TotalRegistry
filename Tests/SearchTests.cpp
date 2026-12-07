@@ -218,3 +218,104 @@ TEST_CASE("Search skips the performance and local settings roots", "[search][.][
 		CHECK(path.Find(L"HKEY_PERFORMANCE") < 0);
 	}
 }
+
+namespace {
+	// runs a search of the scratch key to completion, continuing after each result; results "relative key | value name | data" in the order found
+	std::vector<std::string> SearchInOrder(ScratchKey const& scratch, PCWSTR text, FindOptions options, int threads, bool pause) {
+		RegistrySearcher searcher;
+		std::mutex lock;
+		std::vector<std::string> results;
+		auto rootLength = scratch.Path().GetLength();
+		searcher.SetThreads(threads);
+		searcher.SetStartKey(scratch.Path());
+		searcher.SetText(text);
+		searcher.SetOptions(options | FindOptions::SearchSelected);
+		searcher.Find([&](auto path, auto name, auto data) {
+			if (!path)
+				return;
+			std::lock_guard locker(lock);
+			results.push_back(ToUtf8(path + rootLength) + " | " + (name ? ToUtf8(name) : "-") + " | " + (data ? ToUtf8(data) : "-"));
+			}, pause);
+		for (int i = 0; i < 600000 && !searcher.WaitForCompletion(pause ? 0 : 60000); i++)
+			searcher.Continue();
+		REQUIRE(searcher.WaitForCompletion(0));
+		return results;
+	}
+}
+
+TEST_CASE("Search matches letters of any case, not only ASCII", "[search]") {
+	ScratchKey scratch;
+	WCHAR upper[] = { L'M', 0xDC, L'L', L'L', L'E', L'R', 0 };	// MÜLLER
+	WCHAR lower[] = { L'm', 0xFC, L'l', L'l', L'e', L'r', 0 };	// müller
+	WCHAR cyrillicUpper[] = { 0x414, 0x41E, 0x41C, 0 };	// ДОМ
+	WCHAR cyrillicLower[] = { 0x434, 0x43E, 0x43C, 0 };	// дом
+	scratch.SetString(nullptr, L"name", upper);
+	scratch.CreateKey(cyrillicUpper);
+
+	CHECK(Search(scratch, lower, All) == Sorted({ " | name | " + ToUtf8(upper) }));
+	CHECK(Search(scratch, cyrillicLower, All) == Sorted({ "\\" + ToUtf8(cyrillicUpper) + " | - | -" }));
+	CHECK(Search(scratch, lower, All | FindOptions::MatchCase).empty());
+}
+
+TEST_CASE("Search reports results in tree order, whatever the number of threads", "[search]") {
+	ScratchKey scratch;
+	// enough keys for the threads to read ahead of the results reported, up to their limit
+	for (int i = 0; i < 160; i++) {
+		CString sub;
+		sub.Format(L"key%03d", i);
+		scratch.CreateKey(sub);
+		CRegKey key;
+		REQUIRE(ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, scratch.Path().Mid(18) + L"\\" + sub, KEY_WRITE));
+		for (int j = 0; j < 150; j++) {
+			CString name;
+			name.Format(L"%s-%03d", (PCWSTR)sub, j);
+			CRegKey child;
+			REQUIRE(ERROR_SUCCESS == child.Create(key, name));
+			if (j % 50 == 7)
+				child.SetStringValue(L"v", L"has match");
+		}
+		key.SetStringValue(L"match" + sub, L"x");
+	}
+	scratch.CreateKey(L"key007\\key007-001\\deeper match");
+
+	auto expected = SearchInOrder(scratch, L"match", All, 0, false);
+	REQUIRE(expected.size() == 160 + 160 * 3 + 1);
+	// values before subkeys; a key's name before what it holds
+	CHECK(expected[0] == "\\key000 | matchkey000 | -");
+	CHECK(expected[1] == "\\key000\\key000-007 | v | has match");
+
+	SECTION("several threads") {
+		CHECK(SearchInOrder(scratch, L"match", All, 4, false) == expected);
+	}
+	SECTION("several threads, pausing on each result") {
+		CHECK(SearchInOrder(scratch, L"match", All, 4, true) == expected);
+	}
+	SECTION("no matches at all") {
+		CHECK(SearchInOrder(scratch, L"nothing like it", All, 4, false).empty());
+	}
+}
+
+TEST_CASE("Search skipping duplicate keys", "[search]") {
+	auto keys = RegistrySearcher::GetDuplicateKeys();
+	auto has = [&](CString key) {
+		return std::find_if(keys.begin(), keys.end(), [&](auto& k) { return k.CompareNoCase(key) == 0; }) != keys.end();
+	};
+	CHECK(has(L"HKEY_CLASSES_ROOT"));
+	CHECK(has(L"HKEY_CURRENT_CONFIG"));
+	CHECK_FALSE(has(L"HKEY_CURRENT_USER"));
+	CHECK_FALSE(has(L"HKEY_LOCAL_MACHINE"));
+	auto user = std::count_if(keys.begin(), keys.end(), [](auto& k) { return k.Left(11) == L"HKEY_USERS\\"; });
+	// the current user's two hives, and LocalSystem's link to .DEFAULT
+	CHECK(user == 3);
+	CHECK(has(L"HKEY_USERS\\S-1-5-18"));
+	CHECK_FALSE(has(L"HKEY_USERS\\.DEFAULT"));
+	CHECK(has(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Classes"));
+	auto controlSet = std::count_if(keys.begin(), keys.end(), [](auto& k) { return k.Left(37).CompareNoCase(L"HKEY_LOCAL_MACHINE\\SYSTEM\\ControlSet0") == 0; });
+	CHECK(controlSet == 1);
+
+	SECTION("a selected key is searched in full") {
+		ScratchKey scratch;
+		CreateSearchValues(scratch);
+		CHECK(Search(scratch, L"foo", All | FindOptions::SkipDuplicates) == Search(scratch, L"foo", All));
+	}
+}

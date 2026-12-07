@@ -10,5 +10,6 @@ enum class FindOptions {
 	MatchCase = 0x20,
 	MatchWholeWords = 0x40,
 	SearchSelected = 0x80,
+	SkipDuplicates = 0x100,	// Options / Skip Duplicate Keys in Searches, not saved with the other options
 };
 DEFINE_ENUM_FLAG_OPERATORS(FindOptions);

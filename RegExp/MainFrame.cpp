@@ -525,6 +525,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UISetCheck(ID_VIEW_SHOWKEYSINLIST, AppSettings::Get().ShowKeysInList());
 	UISetCheck(ID_OPTIONS_ALWAYSONTOP, AppSettings::Get().AlwaysOnTop());
 	UISetCheck(ID_OPTIONS_AUTOREFRESH, AppSettings::Get().AutoRefresh());
+	UISetCheck(ID_OPTIONS_SKIPDUPLICATEKEYS, AppSettings::Get().SkipDuplicateKeys());
 	UISetCheck(ID_VIEW_DECIMALNUMBERS, AppSettings::Get().DecimalNumbers());
 	UISetCheck(ID_OPTIONS_REPLACEREGEDIT, AppSettings::Get().ReplaceRegEdit());
 	UpdateRegEditBridge();
@@ -860,6 +861,15 @@ void CMainFrame::ShowExtraHives(bool show) {
 			m_Tree.DeleteItem(hItem);
 		}
 	}
+}
+
+LRESULT CMainFrame::OnSkipDuplicateKeys(WORD, WORD id, HWND, BOOL&) {
+	// whole-Registry searches leave out keys that are views of or links to others (RegistrySearcher::GetDuplicateKeys);
+	// applies to the next search (a paused one can't continue with other options)
+	auto on = !AppSettings::Get().SkipDuplicateKeys();
+	AppSettings::Get().SkipDuplicateKeys(on);
+	UISetCheck(id, on);
+	return 0;
 }
 
 LRESULT CMainFrame::OnAutoRefresh(WORD, WORD id, HWND, BOOL&) {
