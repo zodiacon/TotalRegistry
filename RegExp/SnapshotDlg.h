@@ -35,6 +35,7 @@ public:
 	bool OnDoubleClickList(HWND, int row, int, const POINT&);
 
 	BEGIN_MSG_MAP(CSnapshotDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CSnapshotDlg>)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 		MESSAGE_HANDLER(WM_JOB_PROGRESS, OnJobProgress)

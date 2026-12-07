@@ -21,6 +21,7 @@ public:
 	void OnStateChanged(HWND, int from, int to, UINT oldState, UINT newState);
 
 	BEGIN_MSG_MAP(CManageLocationsDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CManageLocationsDlg>)
 		COMMAND_ID_HANDLER(IDC_NEW, OnNewLocation)
 		COMMAND_ID_HANDLER(IDC_SET, OnSet)
 		COMMAND_ID_HANDLER(IDC_COPY, OnCopy)

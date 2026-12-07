@@ -14,6 +14,7 @@ public:
 	const CString& GetFileName() const;
 
 	BEGIN_MSG_MAP(CExportDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CExportDlg>)
 		COMMAND_HANDLER(IDC_PATH, EN_CHANGE, OnPathTextChanged)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		COMMAND_ID_HANDLER(IDOK, OnCloseCmd)

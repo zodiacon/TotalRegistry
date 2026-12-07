@@ -24,6 +24,7 @@ public:
 	bool IsFindPreviousAvailable() const;
 
 	BEGIN_MSG_MAP(CFindDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CFindDlg>)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		COMMAND_ID_HANDLER(IDC_FIND, OnFind)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCloseCmd)

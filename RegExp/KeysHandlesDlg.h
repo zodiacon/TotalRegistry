@@ -31,6 +31,7 @@ public:
 	void DoSort(const SortInfo* si);
 
 	BEGIN_MSG_MAP(CKeysHandlesDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CKeysHandlesDlg>)
 		NOTIFY_CODE_HANDLER(LVN_ITEMCHANGED, OnListSelectionChanged)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		NOTIFY_CODE_HANDLER(TTN_GETDISPINFO, OnToolTipGetDisplay)

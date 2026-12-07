@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "DpiHelper.h"
 #include "resource.h"
 #include "ImportPreviewDlg.h"
 #include "SortHelper.h"
@@ -47,10 +48,11 @@ LRESULT CImportPreviewDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
 	m_List.SetExtendedListViewStyle(LVS_EX_DOUBLEBUFFER | LVS_EX_FULLROWSELECT | LVS_EX_INFOTIP);
 	::SetWindowTheme(m_List, L"Explorer", L"");
 
+	int iconSize = DpiHelper::SmallIconSize(m_hWnd);
 	CImageList images;
-	images.Create(16, 16, ILC_COLOR32, 2, 2);
-	images.AddIcon(AtlLoadIconImage(IDI_FOLDER, 0, 16, 16));
-	images.AddIcon(AtlLoadIconImage(IDI_TEXT, 0, 16, 16));
+	images.Create(iconSize, iconSize, ILC_COLOR32, 2, 2);
+	images.AddIcon(AtlLoadIconImage(IDI_FOLDER, 0, iconSize, iconSize));
+	images.AddIcon(AtlLoadIconImage(IDI_TEXT, 0, iconSize, iconSize));
 	m_List.SetImageList(images, LVSIL_SMALL);
 
 	auto cm = GetColumnManager(m_List);

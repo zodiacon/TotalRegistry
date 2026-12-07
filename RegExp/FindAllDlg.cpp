@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "DpiHelper.h"
 #include "resource.h"
 #include "FindAllDlg.h"
 #include "SortHelper.h"
@@ -146,10 +147,11 @@ LRESULT CFindAllDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
     m_List.SetExtendedListViewStyle(LVS_EX_DOUBLEBUFFER | LVS_EX_FULLROWSELECT | LVS_EX_INFOTIP);
     ::SetWindowTheme(m_List, L"Explorer", L"");
 
+    int iconSize = DpiHelper::SmallIconSize(m_hWnd);
     CImageList images;
-    images.Create(16, 16, ILC_COLOR32, 4, 3);
+    images.Create(iconSize, iconSize, ILC_COLOR32, 4, 3);
     std::vector<UINT> icons{ IDI_FOLDER, IDI_RENAME, IDI_TEXT };
-    std::for_each(icons.begin(), icons.end(), [&](auto id) { images.AddIcon(AtlLoadIconImage(id, 0, 16, 16)); });
+    std::for_each(icons.begin(), icons.end(), [&](auto id) { images.AddIcon(AtlLoadIconImage(id, 0, iconSize, iconSize)); });
     m_List.SetImageList(images, LVSIL_SMALL);
 
     auto cm = GetColumnManager(m_List);

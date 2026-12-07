@@ -14,6 +14,7 @@ public:
 	const CString& GetComputerName() const;
 
 	BEGIN_MSG_MAP(CConnectRegistryDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CConnectRegistryDlg>)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		COMMAND_ID_HANDLER(IDOK, OnCloseCmd)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCloseCmd)

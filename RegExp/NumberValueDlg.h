@@ -16,6 +16,7 @@ public:
 	bool IsModified() const;
 
 	BEGIN_MSG_MAP(CNumberValueDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CNumberValueDlg>)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		COMMAND_ID_HANDLER(IDOK, OnCloseCmd)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCloseCmd)

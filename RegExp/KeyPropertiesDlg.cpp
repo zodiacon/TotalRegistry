@@ -39,6 +39,13 @@ LRESULT CKeyPropertiesDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
 	AddRow(L"Path", m_Path);
 	if (!info.KernelPath.IsEmpty())
 		AddRow(L"Stored at", info.KernelPath);
+	m_SamePath = Registry::GetSameKeyPath(m_Path, info.KernelPath);
+	if (!m_SamePath.IsEmpty()) {
+		// a key of HKEY_CLASSES_ROOT comes from one of the two keys it merges; the others are the same key
+		bool merged = _wcsnicmp(m_Path, L"HKEY_CLASSES_ROOT", 17) == 0;
+		m_SameRow = m_List.GetItemCount();
+		AddRow(merged ? L"Comes from" : L"Same key as", m_SamePath + L"  (double-click to go there)");
+	}
 
 	text = info.IsLink ? L"Symbolic link" : L"Key";
 	if (info.Volatile)
@@ -65,6 +72,13 @@ LRESULT CKeyPropertiesDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
 
 	GetDlgItem(IDC_SHOWHIVE).EnableWindow(!info.HiveFile.IsEmpty());
 	return TRUE;
+}
+
+LRESULT CKeyPropertiesDlg::OnListDoubleClick(int, LPNMHDR hdr, BOOL&) {
+	auto item = reinterpret_cast<NMITEMACTIVATE*>(hdr);
+	if (m_SameRow >= 0 && item->iItem == m_SameRow)
+		EndDialog(IDC_GOTO_SAME);
+	return 0;
 }
 
 LRESULT CKeyPropertiesDlg::OnClose(WORD, WORD wID, HWND, BOOL&) {

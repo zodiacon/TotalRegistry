@@ -83,6 +83,43 @@ CString Registry::QueryStringValue(RegistryKey& key, PCWSTR name) {
 	return value.get();
 }
 
+CString Registry::GetSameKeyPath(CString const& path, CString const& kernelPath) {
+	// a key of the real Registry, or of a remote one
+	if (kernelPath.IsEmpty() || path.IsEmpty() || path[0] == L'\\')
+		return L"";
+
+	struct {
+		PCWSTR Kernel, Standard;
+	} const prefixes[] = {
+		{ L"\\REGISTRY\\MACHINE", L"HKEY_LOCAL_MACHINE" },
+		{ L"\\REGISTRY\\USER", L"HKEY_USERS" },
+	};
+	for (auto& prefix : prefixes) {
+		int len = (int)wcslen(prefix.Kernel);
+		if (kernelPath.GetLength() >= len && _wcsnicmp(kernelPath, prefix.Kernel, len) == 0
+			&& (kernelPath.GetLength() == len || kernelPath[len] == L'\\')) {
+			auto same = prefix.Standard + kernelPath.Mid(len);
+			return same.CompareNoCase(path) == 0 ? CString() : same;
+		}
+	}
+	return L"";
+}
+
+CString Registry::DescribeRootKey(CString const& name, CString const& currentUserSid) {
+	if (name.CompareNoCase(L"HKEY_CURRENT_USER") == 0)
+		return currentUserSid.IsEmpty() ? CString(L"The current user's key, in HKEY_USERS")
+			: L"The current user's key: the same key as HKEY_USERS\\" + currentUserSid
+			+ L" (its Software\\Classes is HKEY_USERS\\" + currentUserSid + L"_Classes)";
+	if (name.CompareNoCase(L"HKEY_CLASSES_ROOT") == 0)
+		return L"A merged view of HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes and HKEY_CURRENT_USER\\Software\\Classes "
+			L"(where both have a key or value, the current user's is shown)";
+	if (name.CompareNoCase(L"HKEY_CURRENT_CONFIG") == 0)
+		return L"A link to HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Hardware Profiles\\Current, the current hardware profile";
+	if (name.CompareNoCase(L"HKEY_CURRENT_USER_LOCAL_SETTINGS") == 0)
+		return L"The same key as HKEY_CURRENT_USER\\Software\\Classes\\Local Settings";
+	return L"";
+}
+
 CString Registry::StdRegPathToRealPath(const CString& path) {
 	CString result(path);
 	result.Replace(L"HKEY_LOCAL_MACHINE\\", L"\\REGISTRY\\MACHINE\\");

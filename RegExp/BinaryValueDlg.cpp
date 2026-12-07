@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "DpiHelper.h"
 #include "resource.h"
 #include "BinaryValueDlg.h"
 #include "Helpers.h"
@@ -22,8 +23,9 @@ void CBinaryValueDlg::BuildToolBar(CRect& rc) {
 	tb.Create(m_hWnd, &rc, nullptr, ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_LIST, 0, ATL_IDW_TOOLBAR);
 	tb.SetExtendedStyle(TBSTYLE_EX_MIXEDBUTTONS | TBSTYLE_EX_DRAWDDARROWS);
 
+	int iconSize = DpiHelper::SmallIconSize(m_hWnd);
 	CImageList tbImages;
-	tbImages.Create(16, 16, ILC_COLOR32, 8, 4);
+	tbImages.Create(iconSize, iconSize, ILC_COLOR32, 8, 4);
 	tb.SetImageList(tbImages);
 
 	const struct {
@@ -47,7 +49,7 @@ void CBinaryValueDlg::BuildToolBar(CRect& rc) {
 			HICON hIcon = nullptr;
 			int image = -1;
 			if (b.image) {
-				hIcon = AtlLoadIconImage(b.image, 0, 16, 16);
+				hIcon = AtlLoadIconImage(b.image, 0, iconSize, iconSize);
 				ATLASSERT(hIcon);
 				image = tbImages.AddIcon(hIcon);
 			}

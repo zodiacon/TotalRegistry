@@ -20,6 +20,7 @@ public:
 	bool IsModified() const;
 
 	BEGIN_MSG_MAP(CBinaryValueDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CBinaryValueDlg>)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)

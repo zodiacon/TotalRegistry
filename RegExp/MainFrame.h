@@ -113,6 +113,7 @@ public:
 		NOTIFY_CODE_HANDLER(LVN_BEGINLABELEDIT, OnListBeginEdit)
 		NOTIFY_HANDLER(TreeId, NM_RCLICK, OnTreeContextMenu)
 		NOTIFY_CODE_HANDLER(TVN_KEYDOWN, OnTreeKeyDown)
+		NOTIFY_HANDLER(TreeId, TVN_GETINFOTIP, OnTreeGetInfoTip)
 		NOTIFY_CODE_HANDLER(LVN_KEYDOWN, OnListKeyDown)
 		MESSAGE_HANDLER(WM_COPYDATA, OnGoToKeyExternal)
 		MESSAGE_HANDLER(WM_BUILD_TREE, OnBuildTree)
@@ -173,6 +174,7 @@ public:
 		COMMAND_ID_HANDLER(ID_THEME_LIGHT, OnTheme)
 		COMMAND_ID_HANDLER(ID_THEME_SYSTEM, OnTheme)
 		MESSAGE_HANDLER(WM_SETTINGCHANGE, OnSettingChange)
+		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
 		COMMAND_ID_HANDLER(ID_OPTIONS_ALLOWSINGLEINSTANCE, OnSingleInstance)
 		COMMAND_ID_HANDLER(ID_FILE_LOADHIVE, OnLoadHive)
 		COMMAND_ID_HANDLER(ID_FILE_UNLOADHIVE, OnUnloadHive)
@@ -277,6 +279,7 @@ private:
 	LRESULT OnEditRedo(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnTreeContextMenu(int /*idCtrl*/, LPNMHDR /*pnmh*/, BOOL& /*bHandled*/);
 	LRESULT OnTreeKeyDown(int /*idCtrl*/, LPNMHDR /*pnmh*/, BOOL& /*bHandled*/);
+	LRESULT OnTreeGetInfoTip(int /*idCtrl*/, LPNMHDR /*pnmh*/, BOOL& /*bHandled*/);
 	LRESULT OnListKeyDown(int /*idCtrl*/, LPNMHDR /*pnmh*/, BOOL& /*bHandled*/);
 	LRESULT OnEditFind(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnRunOnUIThread(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/);
@@ -341,7 +344,12 @@ private:
 	void ConnectRemoteRegistry(CString hostname);
 	void InitMenu(HMENU hMenu);
 	BOOL ShowContextMenu(HMENU hMenu, DWORD flags, int x, int y, HWND hWnd = nullptr);
-	void InitToolBar(CToolBarCtrl& tb, int size = 24);
+	void InitToolBar(CToolBarCtrl& tb);
+	// for the window's DPI (and Windows' text size): the tree and list images, the fonts, the bars' sizes
+	void UpdateImages();
+	void UpdateFonts();
+	void UpdateBars();
+	LRESULT OnDpiChanged(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/);
 	CTreeItem InsertTreeItem(PCWSTR text, int image, NodeType type, HTREEITEM hParent = TVI_ROOT, HTREEITEM hAfter = TVI_SORT);
 	CTreeItem InsertTreeItem(PCWSTR text, int image, int selectedImage, NodeType type, HTREEITEM hParent = TVI_ROOT, HTREEITEM hAfter = TVI_SORT);
 
@@ -441,7 +449,11 @@ private:
 	bool m_StartKeyQuiet{ false };
 	CString m_ImportFile;
 	CComObject<CEnumStrings>* m_AutoCompleteStrings{ nullptr };
-	CFont m_Font;
+	CFont m_Font;		// chosen in Options / Font (none: m_UIFont)
+	CFont m_UIFont;		// Windows' font for controls, at the window's DPI
+	CImageList m_Images;	// the tree's and the list's
+	HWND m_hToolBar{ nullptr };
+	UINT m_Dpi{ USER_DEFAULT_SCREEN_DPI };
 	CKeysHandlesDlg m_HandlesDlg;
 	CString m_StatusText;
 	CString m_QuickFilterText;

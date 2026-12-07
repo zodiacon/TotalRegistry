@@ -13,6 +13,7 @@ struct CQuickFilterBar :
 
 protected:
 	BEGIN_MSG_MAP(CQuickFilterBar)
+		CHAIN_MSG_MAP(CDialogHelper<CQuickFilterBar>)
 		MESSAGE_HANDLER(WM_SETFOCUS, OnSetFocus)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		MESSAGE_HANDLER(WM_CTLCOLORDLG, OnDialogColor)

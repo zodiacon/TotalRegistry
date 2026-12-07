@@ -3,7 +3,7 @@
 #include "QuickFilterBar.h"
 
 LRESULT CQuickFilterBar::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
-    ((CButton)GetDlgItem(IDC_CLEAR)).SetIcon(AtlLoadIconImage(IDI_DELETE, 0, 16, 16));
+    AddIconToButton(IDC_CLEAR, IDI_DELETE);
     m_Edit.SubclassWindow(GetDlgItem(IDC_FILTER));
 
     return 0;

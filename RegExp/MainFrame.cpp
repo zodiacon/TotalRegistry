@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "Resource.h"
 #include "MainFrame.h"
 #include "SecurityHelper.h"
@@ -27,6 +27,8 @@
 #include "LoadHiveDlg.h"
 #include "GotoKeyDlg.h"
 #include "WTLHelper.h"
+#include "DpiHelper.h"
+#include "ToolbarHelper.h"
 #include "DarkMode/DarkModeSubclass.h"
 #include "ConnectRegistryDlg.h"
 #include "Helpers.h"
@@ -421,9 +423,11 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UIAddMenu(menu);
 	UIAddMenu(IDR_CONTEXT);
 
+	m_Dpi = DpiHelper::GetDpi(m_hWnd);
 	CToolBarCtrl tb;
 	tb.Create(m_hWnd, nullptr, nullptr, ATL_SIMPLE_TOOLBAR_PANE_STYLE, 0, ATL_IDW_TOOLBAR);
-	InitToolBar(tb, 24);
+	m_hToolBar = tb;
+	InitToolBar(tb);
 	UIAddToolBar(tb);
 
 	CreateSimpleReBar(ATL_SIMPLE_REBAR_NOBORDER_STYLE);
@@ -468,32 +472,19 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 
 	CreateSimpleStatusBar(ATL_IDS_IDLEMESSAGE, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | SBARS_SIZEGRIP | SBT_TOOLTIPS);
 	m_StatusBar.SubclassWindow(m_hWndStatusBar);
-	int panes[] = { 24, 1300 };
-	m_StatusBar.SetParts(_countof(panes), panes);
 
 	m_hWndClient = m_MainSplitter.Create(m_hWnd, rcDefault, nullptr,
 		WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0);
 
 	m_Tree.Create(m_MainSplitter, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
-		TVS_HASBUTTONS | TVS_LINESATROOT | TVS_HASLINES | TVS_SHOWSELALWAYS | TVS_EDITLABELS, 0, TreeId);
+		TVS_HASBUTTONS | TVS_LINESATROOT | TVS_HASLINES | TVS_SHOWSELALWAYS | TVS_EDITLABELS | TVS_INFOTIP, 0, TreeId);
 	m_Tree.SetExtendedStyle(TVS_EX_DOUBLEBUFFER | TVS_EX_RICHTOOLTIP, 0);
 
-	CImageList images;
-	images.Create(16, 16, ILC_COLOR32 | ILC_COLOR | ILC_MASK, 16, 4);
-	UINT icons[] = {
-		IDR_MAINFRAME, IDI_COMPUTER, IDI_FOLDER, IDI_FOLDER_CLOSED, IDI_FOLDER_LINK,
-		IDI_FOLDER_ACCESSDENIED, IDI_HIVE, IDI_HIVE_ACCESSDENIED, IDI_FOLDER_UP, IDI_BINARY,
-		IDI_TEXT, IDI_REAL_REG, IDI_NUM4, IDI_NUM8, IDI_REGREMOTE,
-		IDI_BOOKMARKS,
-	};
-	for (auto icon : icons)
-		images.AddIcon(AtlLoadIconImage(icon, 0, 16, 16));
-	m_Tree.SetImageList(images, TVSIL_NORMAL);
 
 	m_List.Create(m_MainSplitter, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN
 		| LVS_OWNERDATA | LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS | LVS_EDITLABELS, 0);
 	m_List.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP);
-	m_List.SetImageList(images, LVSIL_SMALL);
+	UpdateImages();
 
 	auto cm = GetColumnManager(m_List);
 	cm->AddColumn(L"Name", LVCFMT_LEFT, 220, ColumnType::Name);
@@ -510,7 +501,6 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 
 	m_FindDlg.Create(m_hWnd);
 
-	m_AddressBar.SetFont(m_Tree.GetFont());
 	//m_QuickSearch.SetFont(m_Tree.GetFont());
 
 	auto pLoop = _Module.GetMessageLoop();
@@ -545,12 +535,9 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	SetDarkMode(AppSettings::Get().IsDarkTheme());
 
 	auto lf = AppSettings::Get().Font();
-	if (lf.lfHeight) {
+	if (lf.lfHeight)
 		m_Font.CreateFontIndirect(&lf);
-		m_List.SetFont(m_Font);
-		m_List.RedrawWindow(nullptr, nullptr, RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_INTERNALPAINT | RDW_INVALIDATE);
-		m_Tree.SetFont(m_Font);
-	}
+	UpdateFonts();
 
 	UISetCheck(ID_EDIT_READONLY, m_ReadOnly);
 	UpdateLayout();
@@ -861,6 +848,19 @@ void CMainFrame::ShowExtraHives(bool show) {
 			m_Tree.DeleteItem(hItem);
 		}
 	}
+}
+
+LRESULT CMainFrame::OnTreeGetInfoTip(int, LPNMHDR hdr, BOOL&) {
+	// what HKEY_CURRENT_USER and the other roots that show other keys are; other items keep the default tooltip
+	auto tip = reinterpret_cast<NMTVGETINFOTIP*>(hdr);
+	if ((GetNodeData(tip->hItem) & (NodeType::Predefined | NodeType::RemoteRegistry)) != NodeType::Predefined)
+		return 0;
+	CString name;
+	m_Tree.GetItemText(tip->hItem, name);
+	auto text = Registry::DescribeRootKey(name, Helpers::GetCurrentUserSid());
+	if (!text.IsEmpty())
+		wcsncpy_s(tip->pszText, tip->cchTextMax, text, _TRUNCATE);
+	return 0;
 }
 
 LRESULT CMainFrame::OnSkipDuplicateKeys(WORD, WORD id, HWND, BOOL&) {
@@ -1703,7 +1703,8 @@ LRESULT CMainFrame::OnProperties(WORD, WORD, HWND, BOOL&) {
 		}
 	}
 	CKeyPropertiesDlg dlg(keyPath, info);
-	dlg.DoModal(m_hWnd);
+	if (dlg.DoModal(m_hWnd) == CKeyPropertiesDlg::IDC_GOTO_SAME)
+		GotoKey(dlg.GetSamePath());
 	return 0;
 }
 
@@ -2045,8 +2046,12 @@ void CMainFrame::UpdateThemeUI() {
 	UISetCheck(ID_THEME_SYSTEM, theme == AppTheme::System);
 }
 
-LRESULT CMainFrame::OnSettingChange(UINT, WPARAM, LPARAM lp, BOOL& handled) {
+LRESULT CMainFrame::OnSettingChange(UINT, WPARAM wp, LPARAM lp, BOOL& handled) {
 	handled = FALSE;
+	// the text size (Settings / Accessibility) or other system fonts changed
+	if (wp == SPI_SETNONCLIENTMETRICS || wp == SPI_SETICONTITLELOGFONT
+		|| (lp && ::wcscmp(reinterpret_cast<PCWSTR>(lp), L"WindowMetrics") == 0))
+		UpdateFonts();
 	// Windows' light/dark setting changed
 	if (lp && ::wcscmp(reinterpret_cast<PCWSTR>(lp), L"ImmersiveColorSet") == 0
 		&& (AppTheme)AppSettings::Get().DarkMode() == AppTheme::System) {
@@ -2186,10 +2191,9 @@ LRESULT CMainFrame::OnOptionsFont(WORD, WORD, HWND, BOOL&) {
 }
 
 LRESULT CMainFrame::OnRestoreDefaultFont(WORD, WORD, HWND, BOOL&) {
-	m_List.SetFont(nullptr);
-	m_Tree.SetFont(nullptr);
 	if (m_Font)
 		m_Font.DeleteObject();
+	UpdateFonts();
 	AppSettings::Get().Font(LOGFONT{});
 
 	return 0;
@@ -2456,7 +2460,7 @@ void CMainFrame::InitMenu(HMENU hMenu) {
 		{ ID_KEY_ADDBOOKMARK, IDI_BOOKMARK_ADD },
 		{ ID_DELETE_BOOKMARK, IDI_BOOKMARK_DELETE },
 	};
-	WTLHelper::InitMenu(hMenu, cmds, _countof(cmds));
+	WTLHelper::InitMenu(hMenu, cmds, _countof(cmds), DpiHelper::SmallIconSize(m_hWnd));
 }
 
 BOOL CMainFrame::ShowContextMenu(HMENU hMenu, DWORD flags, int x, int y, HWND hWnd) {
@@ -2464,17 +2468,8 @@ BOOL CMainFrame::ShowContextMenu(HMENU hMenu, DWORD flags, int x, int y, HWND hW
 	return ::TrackPopupMenu(hMenu, flags, x, y, 0, hWnd ? hWnd : m_hWnd, nullptr);
 }
 
-void CMainFrame::InitToolBar(CToolBarCtrl& tb, int size) {
-	CImageList tbImages;
-	tbImages.Create(size, size, ILC_COLOR32, 8, 4);
-	tb.SetImageList(tbImages);
-
-	const struct {
-		UINT id;
-		int image;
-		BYTE style = BTNS_BUTTON;
-		PCWSTR text = nullptr;
-	} buttons[] = {
+namespace {
+	const ToolBarButtonInfo MainToolBarButtons[] = {
 		{ ID_VIEW_BACK, IDI_BACK },
 		{ ID_VIEW_FORWARD, IDI_FORWARD },
 		{ ID_VIEW_UP, IDI_FOLDER_UP },
@@ -2496,16 +2491,126 @@ void CMainFrame::InitToolBar(CToolBarCtrl& tb, int size) {
 		{ 0 },
 		{ ID_KEY_GOTO, IDI_GOTO },
 	};
-	for (auto& b : buttons) {
+	// at 96 DPI
+	constexpr int ToolBarImageSize = 24;
+}
+
+void CMainFrame::InitToolBar(CToolBarCtrl& tb) {
+	// one image for each button with one, in order, in the size for the tool bar's DPI
+	ToolbarHelper::UpdateToolBarImages(tb, MainToolBarButtons, _countof(MainToolBarButtons), ToolBarImageSize);
+	int image = 0;
+	for (auto& b : MainToolBarButtons) {
 		if (b.id == 0)
 			tb.AddSeparator(0);
+		else
+			tb.AddButton(b.id, b.style, TBSTATE_ENABLED, image++, b.text, 0);
+	}
+}
+
+void CMainFrame::UpdateImages() {
+	static const UINT icons[] = {
+		IDR_MAINFRAME, IDI_COMPUTER, IDI_FOLDER, IDI_FOLDER_CLOSED, IDI_FOLDER_LINK,
+		IDI_FOLDER_ACCESSDENIED, IDI_HIVE, IDI_HIVE_ACCESSDENIED, IDI_FOLDER_UP, IDI_BINARY,
+		IDI_TEXT, IDI_REAL_REG, IDI_NUM4, IDI_NUM8, IDI_REGREMOTE,
+		IDI_BOOKMARKS,
+	};
+	int size = DpiHelper::SmallIconSize(m_hWnd);
+	CImageList images;
+	images.Create(size, size, ILC_COLOR32 | ILC_MASK, _countof(icons), 4);
+	for (auto icon : icons) {
+		CIcon hIcon(IconHelper::Load((int)icon, size));
+		images.AddIcon(hIcon);
+	}
+	// neither control owns them (the list shares them)
+	m_Tree.SetImageList(images, TVSIL_NORMAL);
+	m_List.SetImageList(images, LVSIL_SMALL);
+	if (m_Images)
+		m_Images.Destroy();
+	m_Images.Attach(images.Detach());
+}
+
+void CMainFrame::UpdateFonts() {
+	// Windows' font at the window's DPI, which also follows Settings / Accessibility / Text size
+	CFont font(DpiHelper::CreateControlFont(DpiHelper::GetDpi(m_hWnd)));
+	m_Tree.SetFont(m_Font ? m_Font : font);
+	m_List.SetFont(m_Font ? m_Font : font);
+	if (m_AddressBar)
+		m_AddressBar.SetFont(font);
+	// the bands' labels (Path, Quick Filter)
+	CReBarCtrl(m_hWndToolBar).SetFont(font);
+	if (m_UIFont)
+		m_UIFont.DeleteObject();
+	m_UIFont.Attach(font.Detach());
+	m_List.RedrawWindow(nullptr, nullptr, RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_INTERNALPAINT | RDW_INVALIDATE);
+	UpdateBars();
+}
+
+void CMainFrame::UpdateBars() {
+	auto dpi = DpiHelper::GetDpi(m_hWnd);
+	int panes[] = { DpiHelper::Scale(24, dpi), -1 };
+	m_StatusBar.SetParts(_countof(panes), panes);
+
+	// the bands' heights: the address bar fits its font, the others their windows
+	CReBarCtrl rb(m_hWndToolBar);
+	if (!rb)
+		return;
+	int editHeight = 0;
+	if (m_AddressBar) {
+		CClientDC dc(m_AddressBar);
+		auto old = dc.SelectFont(m_UIFont);
+		TEXTMETRIC tm;
+		dc.GetTextMetrics(&tm);
+		dc.SelectFont(old);
+		editHeight = tm.tmHeight + 2 * DpiHelper::GetSystemMetrics(SM_CYEDGE, dpi) + DpiHelper::Scale(4, dpi);
+	}
+	for (UINT i = 0; i < rb.GetBandCount(); i++) {
+		REBARBANDINFO rbi{ sizeof(rbi), RBBIM_CHILD | RBBIM_CHILDSIZE | RBBIM_SIZE };
+		rb.GetBandInfo(i, &rbi);
+		CRect rc;
+		if (rbi.hwndChild == m_hToolBar) {
+			CToolBarCtrl tb(m_hToolBar);
+			tb.AutoSize();
+			tb.GetItemRect(tb.GetButtonCount() - 1, &rc);
+			rbi.cyMinChild = rc.bottom;
+			rbi.cx = rc.right + DpiHelper::Scale(10, dpi);
+		}
+		else if (rbi.hwndChild == m_AddressBar.m_hWnd && editHeight) {
+			rbi.cyMinChild = editHeight;
+			m_AddressBar.SetWindowPos(nullptr, 0, 0, rbi.cxMinChild ? rbi.cxMinChild : 100, editHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+			rbi.fMask &= ~RBBIM_SIZE;
+		}
 		else {
-			auto hIcon = AtlLoadIconImage(b.image, 0, size, size);
-			ATLASSERT(hIcon);
-			int image = tbImages.AddIcon(hIcon);
-			tb.AddButton(b.id, b.style, TBSTATE_ENABLED, image, b.text, 0);
+			::GetWindowRect(rbi.hwndChild, &rc);
+			rbi.cyMinChild = rc.Height();
+			rbi.fMask &= ~RBBIM_SIZE;
+		}
+		rbi.fMask &= ~RBBIM_CHILD;
+		rb.SetBandInfo(i, &rbi);
+	}
+	UpdateLayout();
+}
+
+LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wp, LPARAM lp, BOOL&) {
+	UINT dpi = LOWORD(wp);
+	// a font chosen in Options / Font keeps its size in points
+	if (m_Font && dpi != m_Dpi) {
+		CFont scaled(DpiHelper::ScaleFont(m_Font, dpi, m_Dpi));
+		if (scaled) {
+			m_Font.DeleteObject();
+			m_Font.Attach(scaled.Detach());
 		}
 	}
+	m_Dpi = dpi;
+
+	auto rc = reinterpret_cast<RECT const*>(lp);
+	SetWindowPos(nullptr, rc, SWP_NOZORDER | SWP_NOACTIVATE);
+
+	UpdateImages();
+	ToolbarHelper::UpdateToolBarImages(m_hToolBar, MainToolBarButtons, _countof(MainToolBarButtons), ToolBarImageSize);
+	UpdateFonts();
+	InitMenu(GetMenu());
+	DrawMenuBar();
+	return 0;
 }
 
 CTreeItem CMainFrame::InsertTreeItem(PCWSTR text, int image, NodeType type, HTREEITEM hParent, HTREEITEM hAfter) {

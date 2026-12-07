@@ -100,3 +100,55 @@ TEST_CASE("Key info of special keys", "[keyinfo]") {
 		CHECK_FALSE(Registry::GetKeyInfo(L"HKEY_CURRENT_USER\\Software\\TotalRegistryTests-NoSuchKey", info));
 	}
 }
+
+TEST_CASE("The same key under HKEY_USERS or HKEY_LOCAL_MACHINE", "[keyinfo]") {
+	auto sid = Helpers::GetCurrentUserSid();
+	REQUIRE_FALSE(sid.IsEmpty());
+	auto same = [](CString const& path) {
+		KeyInfo info;
+		REQUIRE(Registry::GetKeyInfo(path, info));
+		return Registry::GetSameKeyPath(path, info.KernelPath);
+	};
+
+	SECTION("HKEY_CURRENT_USER is the user's key in HKEY_USERS") {
+		CHECK(same(L"HKEY_CURRENT_USER") == L"HKEY_USERS\\" + sid);
+		CHECK(same(L"HKEY_CURRENT_USER\\Software") == L"HKEY_USERS\\" + sid + L"\\Software");
+		ScratchKey scratch;
+		CHECK(same(scratch.Path()) == L"HKEY_USERS\\" + sid + scratch.Path().Mid(17));
+	}
+	SECTION("its Software\\Classes is a link (to the user's classes hive), in the user's key") {
+		CHECK(same(L"HKEY_CURRENT_USER\\Software\\Classes").CompareNoCase(L"HKEY_USERS\\" + sid + L"\\Software\\Classes") == 0);
+	}
+	SECTION("a key of HKEY_CLASSES_ROOT comes from HKEY_LOCAL_MACHINE or the user's classes") {
+		auto path = same(L"HKEY_CLASSES_ROOT\\CLSID");
+		INFO(ToUtf8(path));
+		CHECK((path.CompareNoCase(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\CLSID") == 0
+			|| path.CompareNoCase(L"HKEY_USERS\\" + sid + L"_Classes\\CLSID") == 0));
+	}
+	SECTION("HKEY_CURRENT_CONFIG is the current hardware profile under HKEY_LOCAL_MACHINE") {
+		auto path = same(L"HKEY_CURRENT_CONFIG\\System");
+		INFO(ToUtf8(path));
+		CHECK(path.Left(37).CompareNoCase(L"HKEY_LOCAL_MACHINE\\SYSTEM\\ControlSet0") == 0);
+		CHECK(path.Find(L"\\Hardware Profiles\\") > 0);
+		CHECK(path.Right(7) == L"\\System");
+	}
+	SECTION("nothing for keys that are where their path says") {
+		CHECK(same(L"HKEY_LOCAL_MACHINE\\SOFTWARE").IsEmpty());
+		CHECK(same(L"HKEY_USERS\\" + sid).IsEmpty());
+		CHECK(same(L"HKEY_USERS\\.DEFAULT").IsEmpty());
+	}
+	SECTION("nothing for the real Registry's paths or without a kernel path") {
+		CHECK(Registry::GetSameKeyPath(L"\\REGISTRY\\MACHINE\\SOFTWARE", L"\\REGISTRY\\MACHINE\\SOFTWARE").IsEmpty());
+		CHECK(Registry::GetSameKeyPath(L"HKEY_CURRENT_USER", L"").IsEmpty());
+		CHECK(Registry::GetSameKeyPath(L"HKEY_CURRENT_USER", L"\\REGISTRY\\USERS_NOT").IsEmpty());
+	}
+}
+
+TEST_CASE("Root keys that show other keys are described", "[keyinfo]") {
+	CHECK(Registry::DescribeRootKey(L"HKEY_CURRENT_USER", L"S-1-5-21-1").Find(L"HKEY_USERS\\S-1-5-21-1 ") > 0);
+	CHECK(Registry::DescribeRootKey(L"HKEY_CURRENT_USER", L"S-1-5-21-1").Find(L"HKEY_USERS\\S-1-5-21-1_Classes") > 0);
+	CHECK(Registry::DescribeRootKey(L"HKEY_CLASSES_ROOT", L"").Find(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes") > 0);
+	CHECK(Registry::DescribeRootKey(L"HKEY_CURRENT_CONFIG", L"").Find(L"Hardware Profiles") > 0);
+	CHECK(Registry::DescribeRootKey(L"HKEY_LOCAL_MACHINE", L"").IsEmpty());
+	CHECK(Registry::DescribeRootKey(L"HKEY_USERS", L"").IsEmpty());
+}

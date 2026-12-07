@@ -17,6 +17,7 @@ public:
 	bool IsVolatile() const;
 
 	BEGIN_MSG_MAP(CCreateLinkDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CCreateLinkDlg>)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		COMMAND_ID_HANDLER(IDOK, OnOK)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCancel)

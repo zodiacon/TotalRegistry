@@ -64,6 +64,11 @@ struct Registry final {
 	static DWORD EnumKeyValues(HKEY key, const std::function<bool(DWORD, PCWSTR, DWORD)>& handler);
 	static CString QueryStringValue(RegistryKey& key, PCWSTR name);
 	static CString StdRegPathToRealPath(const CString& path);
+	// where a key under HKEY_CURRENT_USER, HKEY_CLASSES_ROOT or HKEY_CURRENT_CONFIG really is, as a path under
+	// HKEY_LOCAL_MACHINE or HKEY_USERS (kernelPath: KeyInfo::KernelPath); empty if that's the path itself
+	static CString GetSameKeyPath(CString const& path, CString const& kernelPath);
+	// what a root key that is a view of or a link to other keys shows (e.g. HKEY_CURRENT_USER is HKEY_USERS\<SID>), or empty
+	static CString DescribeRootKey(CString const& name, CString const& currentUserSid);
 	static CString GetRegTypeAsString(DWORD type);
 	// the value column text; numbers are shown in hex and decimal, the decimal first if requested
 	static CString GetDataAsString(RegistryKey& key, const RegistryItem& item, bool decimalFirst = false);

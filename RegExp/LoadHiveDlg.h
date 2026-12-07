@@ -13,6 +13,7 @@ public:
 	const CString& GetName() const;
 
 	BEGIN_MSG_MAP(CLoadHiveDlg)
+		CHAIN_MSG_MAP(CDialogHelper<CLoadHiveDlg>)
 		COMMAND_CODE_HANDLER(EN_CHANGE, OnTextChanged)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		COMMAND_ID_HANDLER(IDOK, OnCloseCmd)
