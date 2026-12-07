@@ -21,10 +21,10 @@ bool SecurityHelper::IsRunningElevated() {
 	return runningElevated;
 }
 
-bool SecurityHelper::RunElevated() {
+bool SecurityHelper::RunElevated(PCWSTR parameters) {
 	WCHAR path[MAX_PATH];
 	::GetModuleFileName(nullptr, path, _countof(path));
-	return (INT_PTR)::ShellExecute(nullptr, L"runas", path, nullptr, nullptr, SW_SHOWDEFAULT) > 31;
+	return (INT_PTR)::ShellExecute(nullptr, L"runas", path, parameters, nullptr, SW_SHOWDEFAULT) > 31;
 }
 
 bool SecurityHelper::EnablePrivilege(PCWSTR privName, bool enable) {

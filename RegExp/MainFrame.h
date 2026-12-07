@@ -360,6 +360,11 @@ private:
 	CString ComputeValueDetails(const RegistryItem& item) const;
 	bool RefreshItem(HTREEITEM hItem);
 	void DisplayBackupRestorePrivilegeError();
+	bool OfferElevation(PCWSTR text, HWND hWnd = nullptr) override;
+	// restarts elevated at the current key; false if the elevated instance didn't start
+	bool RestartElevated();
+	// saves the settings, bookmarks and locations (on exit, and before restarting elevated)
+	void SaveSettings();
 	void ShowExtraHives(bool show);
 	// for commands that create a key: adds its tree item, and removes it when undone
 	auto CreatedKeyCallback() {

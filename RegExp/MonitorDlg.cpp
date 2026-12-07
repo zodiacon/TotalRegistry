@@ -75,7 +75,7 @@ LRESULT CMonitorDlg::OnStart(WORD, WORD, HWND, BOOL&) {
 		if (!m_Monitor.Start(IsDlgButtonChecked(IDC_READS) == BST_CHECKED, [hWnd] { ::PostMessage(hWnd, WM_EVENTS, 0, 0); })) {
 			auto error = ::GetLastError();
 			if (error == ERROR_ACCESS_DENIED)
-				AtlMessageBox(m_hWnd, L"Monitoring the Registry needs administrator rights. Use File / Run as Administrator.", IDS_APP_TITLE, MB_ICONWARNING);
+				m_pFrame->OfferElevation(L"Monitoring the Registry needs administrator rights.", m_hWnd);
 			else
 				m_pFrame->DisplayError(L"Failed to start monitoring", m_hWnd, error);
 			return 0;

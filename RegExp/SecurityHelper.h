@@ -2,7 +2,8 @@
 
 struct SecurityHelper abstract final {
 	static bool IsRunningElevated();
-	static bool RunElevated();
+	// runs this executable elevated (asking for consent); false if it didn't start, e.g. the user declined
+	static bool RunElevated(PCWSTR parameters = nullptr);
 	static bool EnablePrivilege(PCWSTR privName, bool enable);
 	static HANDLE DupHandle(HANDLE hSource, DWORD sourcePid, DWORD access = 0);
 };

@@ -579,30 +579,7 @@ LRESULT CMainFrame::OnDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*
 
 	ImageIconCache::Get().Destroy();
 
-	WINDOWPLACEMENT wp;
-	wp.length = sizeof(wp);
-	if (GetWindowPlacement(&wp)) {
-		AppSettings::Get().MainWindowPlacement(wp);
-	}
-	//
-	// gather bookmarks
-	//
-	std::vector<std::wstring> bookmarks;
-	for (auto& [name, _] : TreeHelper(m_Tree).GetChildItems(m_hBookmarks))
-		bookmarks.push_back((PCWSTR)name);
-	AppSettings::Get().Bookmarks(bookmarks);
-
-	AppSettings::Get().ReadOnly(m_ReadOnly);
-	AppSettings::Get().Save();
-	if (AppSettings::Get().ReplaceRegEdit()) {
-		// running RegEdit runs this app, which opens where RegEdit's last key says (tools such as RegJump set it)
-		if (auto path = CommandLine::ToRegEditPath(m_CurrentPath); !path.IsEmpty()) {
-			CRegKey key;
-			if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, CommandLine::RegEditKey, nullptr, 0, KEY_SET_VALUE))
-				key.SetStringValue(L"LastKey", path);
-		}
-	}
-	m_Locations.Save();
+	SaveSettings();
 
 	m_FindDlg.Cancel();
 	if (m_FindDlg)
@@ -755,12 +732,64 @@ LRESULT CMainFrame::OnTreeSelChanged(int, LPNMHDR hdr, BOOL&) {
 	return 0;
 }
 
-LRESULT CMainFrame::OnRunAsAdmin(WORD, WORD, HWND, BOOL&) {
+void CMainFrame::SaveSettings() {
+	WINDOWPLACEMENT wp;
+	wp.length = sizeof(wp);
+	if (GetWindowPlacement(&wp)) {
+		AppSettings::Get().MainWindowPlacement(wp);
+	}
+	//
+	// gather bookmarks
+	//
+	std::vector<std::wstring> bookmarks;
+	for (auto& [name, _] : TreeHelper(m_Tree).GetChildItems(m_hBookmarks))
+		bookmarks.push_back((PCWSTR)name);
+	AppSettings::Get().Bookmarks(bookmarks);
+
+	AppSettings::Get().ReadOnly(m_ReadOnly);
+	AppSettings::Get().Save();
+	if (AppSettings::Get().ReplaceRegEdit()) {
+		// running RegEdit runs this app, which opens where RegEdit's last key says (tools such as RegJump set it)
+		if (auto path = CommandLine::ToRegEditPath(m_CurrentPath); !path.IsEmpty()) {
+			CRegKey key;
+			if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, CommandLine::RegEditKey, nullptr, 0, KEY_SET_VALUE))
+				key.SetStringValue(L"LastKey", path);
+		}
+	}
+	m_Locations.Save();
+}
+
+bool CMainFrame::RestartElevated() {
+	// the new instance reads the settings as it starts, so save them now
+	SaveSettings();
+	// it opens at the current key (a remote key needs connecting again, so not that)
+	CString parameters;
+	if (!m_CurrentPath.IsEmpty() && m_CurrentPath.Left(2) != L"\\\\")
+		parameters = L"\"" + m_CurrentPath + L"\"";
+
+	// with Single Instance, the new instance must not hand over to this one
 	::CloseHandle(m_hSingleInstMutex);
-	if (SecurityHelper::RunElevated())
+	m_hSingleInstMutex = nullptr;
+	if (SecurityHelper::RunElevated(parameters.IsEmpty() ? nullptr : (PCWSTR)parameters)) {
 		PostMessage(WM_CLOSE);
-	else
-		m_hSingleInstMutex = ::CreateMutex(nullptr, FALSE, L"RegExpSingleInstanceMutex");
+		return true;
+	}
+	m_hSingleInstMutex = ::CreateMutex(nullptr, FALSE, L"RegExpSingleInstanceMutex");
+	return false;
+}
+
+bool CMainFrame::OfferElevation(PCWSTR text, HWND hWnd) {
+	if (SecurityHelper::IsRunningElevated())
+		return false;
+	CString message(text);
+	message += L"\n\nRestart Total Registry as administrator? It opens at the current key; undo history is not kept.";
+	if (IDYES != AtlMessageBox(hWnd ? hWnd : m_hWnd, (PCWSTR)message, IDS_APP_TITLE, MB_ICONWARNING | MB_YESNO))
+		return false;
+	return RestartElevated();
+}
+
+LRESULT CMainFrame::OnRunAsAdmin(WORD, WORD, HWND, BOOL&) {
+	RestartElevated();
 	return 0;
 }
 
@@ -1669,8 +1698,9 @@ LRESULT CMainFrame::OnProperties(WORD, WORD, HWND, BOOL&) {
 }
 
 void CMainFrame::DisplayBackupRestorePrivilegeError() {
-	AtlMessageBox(m_hWnd, L"Exporting, importing, and loading hives require the Backup/Restore privileges. Running elevated will allow it.",
-		IDS_APP_TITLE, MB_ICONERROR);
+	PCWSTR text = L"Exporting, importing, and loading hives require the Backup/Restore privileges, which administrators have.";
+	if (!OfferElevation(text) && SecurityHelper::IsRunningElevated())
+		AtlMessageBox(m_hWnd, text, IDS_APP_TITLE, MB_ICONERROR);
 }
 
 LRESULT CMainFrame::OnExport(WORD, WORD, HWND, BOOL&) {
@@ -1887,7 +1917,7 @@ LRESULT CMainFrame::OnUnloadHive(WORD, WORD, HWND, BOOL&) {
 
 LRESULT CMainFrame::OnReplaceRegEdit(WORD, WORD, HWND, BOOL&) {
 	if (!SecurityHelper::IsRunningElevated()) {
-		AtlMessageBox(m_hWnd, L"Replacing RegEdit requires running elevated.", IDS_APP_TITLE, MB_ICONEXCLAMATION);
+		OfferElevation(L"Replacing RegEdit requires administrator rights.");
 		return 0;
 	}
 
@@ -2867,6 +2897,12 @@ void CMainFrame::DisplayError(PCWSTR msg, HWND hWnd, DWORD error) const {
 	CString text(msg);
 	if (error != ERROR_SUCCESS)
 		text.AppendFormat(L" (%s)", (PCWSTR)Helpers::GetErrorText(error));
+	// running elevated may help (but not with a remote computer's Registry)
+	if ((error == ERROR_ACCESS_DENIED || error == ERROR_PRIVILEGE_NOT_HELD) && !SecurityHelper::IsRunningElevated()
+		&& m_CurrentPath.Left(2) != L"\\\\") {
+		const_cast<CMainFrame*>(this)->OfferElevation(text, hWnd);
+		return;
+	}
 	AtlMessageBox(hWnd ? hWnd : m_hWnd, (PCWSTR)text, IDS_APP_TITLE, MB_ICONERROR);
 }
 
@@ -3000,7 +3036,7 @@ INT_PTR CMainFrame::ShowValueProperties(RegistryItem& item, int index) {
 		return 0;
 
 	if (!success) {
-		DisplayError(L"Failed to changed value");
+		DisplayError(L"Failed to change value");
 	}
 	else {
 		item.ResetData();

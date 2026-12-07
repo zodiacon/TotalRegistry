@@ -22,4 +22,7 @@ struct IMainFrame abstract {
 	virtual void QuickFilter(PCWSTR text) = 0;
 	// deletes the items as one command that can be undone; shows errors over hWnd; false if nothing was deleted
 	virtual bool DeleteItems(std::vector<RegistryItemRef> const& items, HWND hWnd) = 0;
+	// when not running elevated: shows the text and offers to restart elevated at the current key;
+	// true if the restart is under way (this instance closes)
+	virtual bool OfferElevation(PCWSTR text, HWND hWnd = nullptr) = 0;
 };
