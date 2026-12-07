@@ -91,6 +91,7 @@
 #define IDC_PROGRESS                    1011
 #define IDC_CANCEL                      1012
 #define IDC_NEW                         1014
+#define IDC_FIND_PREVIOUS               1068
 #define IDC_STATUS                      1015
 #define IDC_VERSION                     1016
 #define IDC_COPYRIGHT                   1017
@@ -167,6 +168,7 @@
 #define ID_TREE                         32806
 #define ID_EDIT_RENAME                  32807
 #define ID_SEARCH_FINDNEXT              32813
+#define ID_SEARCH_FINDPREVIOUS          32898
 #define ID_TREE_REFRESH                 32814
 #define ID_COPY_FULLNAME                32815
 #define ID_COPY_NAME                    32816
@@ -195,6 +197,7 @@
 #define ID_FILE_CONNECTREMOTEREGISTRY   32865
 #define ID_FILE_DISCONNECT              32866
 #define ID_LOCATIONS_MANAGE             32867
+#define ID_LOCATIONS_IMPORTREGEDITFAVORITES 32897
 #define ID_OPTIONS_FONT                 32868
 #define ID_OPTIONS_RESTOREDEFAULTFONT   32869
 #define ID_TOOLS_SCANKEYHANDLES         32870
@@ -224,8 +227,8 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        187
-#define _APS_NEXT_COMMAND_VALUE         32897
-#define _APS_NEXT_CONTROL_VALUE         1068
+#define _APS_NEXT_COMMAND_VALUE         32899
+#define _APS_NEXT_CONTROL_VALUE         1069
 #define _APS_NEXT_SYMED_VALUE           115
 #endif
 #endif

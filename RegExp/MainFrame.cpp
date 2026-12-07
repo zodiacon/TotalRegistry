@@ -10,6 +10,7 @@
 #include "FindAllDlg.h"
 #include "RenameKeyCommand.h"
 #include "CopyKeyCommand.h"
+#include "CommandLine.h"
 #include "ClipboardHelper.h"
 #include "StringValueDlg.h"
 #include "ChangeValueCommand.h"
@@ -130,8 +131,13 @@ void CMainFrame::RunOnUiThread(std::function<void()> f) {
 	SendMessage(WM_RUN, 0, reinterpret_cast<LPARAM>(&f));
 }
 
-void CMainFrame::SetStartKey(const CString& key) {
+void CMainFrame::SetStartKey(const CString& key, bool quiet) {
 	m_StartKey = key;
+	m_StartKeyQuiet = quiet;
+}
+
+void CMainFrame::SetImportFile(const CString& fileName) {
+	m_ImportFile = fileName;
 }
 
 void CMainFrame::SetStatusText(PCWSTR text) {
@@ -379,7 +385,8 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	InitLocations();
 
 	m_hSingleInstMutex = ::CreateMutex(nullptr, FALSE, L"RegExpSingleInstanceMutex");
-	if (AppSettings::Get().SingleInstance() && m_hSingleInstMutex) {
+	// an import is done by this instance, as it shows its own dialogs
+	if (AppSettings::Get().SingleInstance() && m_hSingleInstMutex && m_ImportFile.IsEmpty()) {
 		if (::GetLastError() == ERROR_ALREADY_EXISTS) {
 			//
 			// not first instance
@@ -519,6 +526,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UISetCheck(ID_OPTIONS_AUTOREFRESH, AppSettings::Get().AutoRefresh());
 	UISetCheck(ID_VIEW_DECIMALNUMBERS, AppSettings::Get().DecimalNumbers());
 	UISetCheck(ID_OPTIONS_REPLACEREGEDIT, AppSettings::Get().ReplaceRegEdit());
+	UpdateRegEditBridge();
 	UISetCheck(ID_OPTIONS_DARKMODE, AppSettings::Get().DarkMode());
 	UISetCheck(ID_OPTIONS_ALLOWSINGLEINSTANCE, AppSettings::Get().SingleInstance());
 	UISetCheck(ID_VIEW_ADDRESSBAR, AppSettings::Get().ViewAddressBar());
@@ -551,6 +559,9 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 
 LRESULT CMainFrame::OnDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled) {
 	m_Watcher.Stop();
+	if (m_RegEditBridge && m_RegEditBridge->IsWindow())
+		m_RegEditBridge->DestroyWindow();
+	m_RegEditBridge.reset();
 	if (m_HandlesDlg)
 		m_HandlesDlg.DestroyWindow();
 	if (m_pFindAll) {
@@ -581,6 +592,14 @@ LRESULT CMainFrame::OnDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*
 
 	AppSettings::Get().ReadOnly(m_ReadOnly);
 	AppSettings::Get().Save();
+	if (AppSettings::Get().ReplaceRegEdit()) {
+		// running RegEdit runs this app, which opens where RegEdit's last key says (tools such as RegJump set it)
+		if (auto path = CommandLine::ToRegEditPath(m_CurrentPath); !path.IsEmpty()) {
+			CRegKey key;
+			if (ERROR_SUCCESS == key.Create(HKEY_CURRENT_USER, CommandLine::RegEditKey, nullptr, 0, KEY_SET_VALUE))
+				key.SetStringValue(L"LastKey", path);
+		}
+	}
 	m_Locations.Save();
 
 	m_FindDlg.Cancel();
@@ -695,13 +714,25 @@ LRESULT CMainFrame::OnBuildTree(UINT, WPARAM, LPARAM, BOOL&) {
 
 		auto hItem = GotoKey(m_StartKey);
 		if (!hItem) {
-			AtlMessageBox(m_hWnd, (PCWSTR)(L"Failed to locate key " + m_StartKey), IDS_APP_TITLE, MB_ICONWARNING);
+			if (!m_StartKeyQuiet)
+				AtlMessageBox(m_hWnd, (PCWSTR)(L"Failed to locate key " + m_StartKey), IDS_APP_TITLE, MB_ICONWARNING);
+			else if (!m_LastKey.IsEmpty())
+				GotoKey(m_LastKey);
 		}
 	}
 	else if (!m_LastKey.IsEmpty())
 		GotoKey(m_LastKey);
 
 	m_Tree.SetFocus();
+
+	if (!m_ImportFile.IsEmpty()) {
+		if (m_ReadOnly)
+			AtlMessageBox(m_hWnd, (PCWSTR)(L"Read Only mode is on, so " + m_ImportFile + L" was not imported. Turn off Edit / Read Only, then use File / Import."),
+				IDS_APP_TITLE, MB_ICONWARNING);
+		else
+			ImportRegFile(m_ImportFile);
+		UpdateUI();
+	}
 
 	return 0;
 }
@@ -1234,8 +1265,15 @@ LRESULT CMainFrame::OnRunOnUIThread(UINT, WPARAM, LPARAM lp, BOOL&) {
 LRESULT CMainFrame::OnSearchFindNext(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/) {
 	m_FindDlg.ShowWindow(SW_SHOW);
 	m_FindDlg.SetFocus();
-	m_FindDlg.Continue();
+	m_FindDlg.FindNext();
 
+	return 0;
+}
+
+LRESULT CMainFrame::OnSearchFindPrevious(WORD, WORD, HWND, BOOL&) {
+	m_FindDlg.ShowWindow(SW_SHOW);
+	m_FindDlg.SetFocus();
+	m_FindDlg.FindPrevious();
 	return 0;
 }
 
@@ -1420,10 +1458,11 @@ LRESULT CMainFrame::OnCopyKeyName(WORD, WORD, HWND, BOOL&) {
 }
 
 LRESULT CMainFrame::OnKnownLocation(WORD, WORD id, HWND, BOOL&) {
-	CString name;
-	auto menu = (CMenuHandle)GetMenu();
-	menu.GetMenuString(id, name.GetBufferSetLength(256), 256, MF_BYCOMMAND);
-	auto path = m_Locations.GetPathByName(name);
+	// the menu items are numbered in the locations' order (names in different groups may be the same)
+	int index = id - ID_LOCATION_FIRST;
+	if (index < 0 || index >= m_Locations.GetCount())
+		return 0;
+	auto path = std::next(m_Locations.begin(), index)->second;
 	CString addressBar;
 	m_AddressBar.GetWindowText(addressBar);
 	if (addressBar.Left(2) == L"\\\\") {
@@ -1454,16 +1493,8 @@ LRESULT CMainFrame::OnKnownLocation(WORD, WORD id, HWND, BOOL&) {
 
 		return 0;
 	}
-	TreeHelper th(m_Tree);
-	auto hItem = th.FindItem(m_hStdReg, path);
-	if (hItem) {
-		m_Tree.EnsureVisible(hItem);
-		m_Tree.SelectItem(hItem);
-	}
-	else {
-		AtlMessageBox(m_hWnd, std::format(L"Location {} not found", (PCWSTR)name).c_str(), IDS_APP_TITLE, MB_ICONWARNING);
-		return 0;
-	}
+	if (!GotoKey(path))
+		AtlMessageBox(m_hWnd, std::format(L"Location {} not found", (PCWSTR)path).c_str(), IDS_APP_TITLE, MB_ICONWARNING);
 	return 0;
 }
 
@@ -1843,7 +1874,8 @@ LRESULT CMainFrame::OnReplaceRegEdit(WORD, WORD, HWND, BOOL&) {
 	if (settings.ReplaceRegEdit()) {
 		WCHAR path[MAX_PATH];
 		::GetModuleFileName(nullptr, path, _countof(path));
-		error = regEditKey.SetStringValue(L"Debugger", path);
+		// quoted, as the path may have spaces
+		error = regEditKey.SetStringValue(L"Debugger", L"\"" + CString(path) + L"\"");
 	}
 	else {
 		error = regEditKey.DeleteValue(L"Debugger");
@@ -1853,8 +1885,26 @@ LRESULT CMainFrame::OnReplaceRegEdit(WORD, WORD, HWND, BOOL&) {
 	}
 	else {
 		UISetCheck(ID_OPTIONS_REPLACEREGEDIT, settings.ReplaceRegEdit());
+		UpdateRegEditBridge();
+		if (settings.ReplaceRegEdit())
+			ImportRegEditFavorites(true);
 	}
 	return 0;
+}
+
+void CMainFrame::UpdateRegEditBridge() {
+	if (AppSettings::Get().ReplaceRegEdit()) {
+		if (!m_RegEditBridge) {
+			// a tool driving RegEdit (e.g. RegJump) selected a key: show it here
+			m_RegEditBridge = std::make_unique<CRegEditBridge>([this](auto& path) { GotoKey(path); }, m_hWnd);
+			if (!m_RegEditBridge->Create())
+				m_RegEditBridge.reset();
+		}
+	}
+	else if (m_RegEditBridge) {
+		m_RegEditBridge->DestroyWindow();
+		m_RegEditBridge.reset();
+	}
 }
 
 LRESULT CMainFrame::OnDarkMode(WORD, WORD id, HWND, BOOL&) {
@@ -2091,6 +2141,29 @@ LRESULT CMainFrame::OnDeleteBookmark(WORD, WORD, HWND, BOOL&) {
 	m_Tree.DeleteItem(hItem);
 
 	return 0;
+}
+
+LRESULT CMainFrame::OnImportRegEditFavorites(WORD, WORD, HWND, BOOL&) {
+	ImportRegEditFavorites(false);
+	return 0;
+}
+
+int CMainFrame::ImportRegEditFavorites(bool quiet) {
+	CRegKey key;
+	int added = 0;
+	if (ERROR_SUCCESS == key.Open(HKEY_CURRENT_USER, CString(CommandLine::RegEditKey) + L"\\Favorites", KEY_QUERY_VALUE))
+		added = m_Locations.ImportRegEditFavorites(key);
+	if (added > 0) {
+		m_Locations.Save();
+		InitLocations();
+		AtlMessageBox(m_hWnd, (PCWSTR)std::format(L"Added {} RegEdit favorite(s) to Locations / {}.", added, LocationManager::RegEditFavoritesGroup).c_str(),
+			IDS_APP_TITLE, MB_ICONINFORMATION);
+	}
+	else if (!quiet) {
+		AtlMessageBox(m_hWnd, key ? L"All RegEdit favorites are already in Locations." : L"RegEdit has no favorites.",
+			IDS_APP_TITLE, MB_ICONINFORMATION);
+	}
+	return added;
 }
 
 LRESULT CMainFrame::OnManageLocations(WORD, WORD, HWND, BOOL&) {
@@ -2914,7 +2987,8 @@ void CMainFrame::ShowBand(UINT id, bool show) {
 void CMainFrame::InitLocations() {
 	CMenuHandle menu = GetMenu();
 	menu = menu.GetSubMenu(5);
-	while (menu.DeleteMenu(2, MF_BYPOSITION))
+	// Manage, Import RegEdit Favorites, separator, then the locations
+	while (menu.DeleteMenu(3, MF_BYPOSITION))
 		;
 
 	if (m_Locations.GetCount() == 0) {
@@ -2951,25 +3025,26 @@ void CMainFrame::InitLocations() {
 		}
 	}
 
+	// "Group/Name" goes into a Group submenu (names are sorted, so a group's names are together)
 	int i = 0;
 	CMenuHandle hSubMenu{ nullptr };
-	std::vector<std::pair<CString, CString>> replace;
+	CString group;
 	for (auto& [name, _] : m_Locations) {
+		if (ID_LOCATION_FIRST + i > ID_LOCATION_LAST)
+			break;
 		auto slash = name.Find(L'/');
 		if (slash >= 0) {
-			if (!hSubMenu) {
+			if (!hSubMenu || name.Left(slash).CompareNoCase(group) != 0) {
+				group = name.Left(slash);
 				hSubMenu.CreatePopupMenu();
-				menu.AppendMenu(MF_POPUP, hSubMenu, name.Left(slash));
+				menu.AppendMenu(MF_POPUP, hSubMenu, group);
 			}
-			auto name2 = name.Mid(slash + 1);
-			hSubMenu.AppendMenu(MF_BYPOSITION, ID_LOCATION_FIRST + i, name2);
-			replace.push_back({ name, name2 });
+			hSubMenu.AppendMenu(MF_BYPOSITION, ID_LOCATION_FIRST + i, name.Mid(slash + 1));
 		}
-		else if (hSubMenu) {
+		else {
 			hSubMenu.Detach();
-		}
-		if (!hSubMenu)
 			menu.AppendMenu(MF_BYPOSITION, ID_LOCATION_FIRST + i, name);
+		}
 		i++;
 	}
 }
@@ -3098,6 +3173,7 @@ void CMainFrame::UpdateUI() {
 		UIEnable(id, !m_ReadOnly);
 	UIEnable(ID_FILE_IMPORT, !m_ReadOnly);
 	UIEnable(ID_SEARCH_FINDNEXT, m_FindDlg.IsFindNextAvailable());
+	UIEnable(ID_SEARCH_FINDPREVIOUS, m_FindDlg.IsFindPreviousAvailable());
 }
 
 void CMainFrame::UpdateFilter() {

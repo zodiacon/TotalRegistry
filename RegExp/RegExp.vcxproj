@@ -357,6 +357,7 @@
     <ClInclude Include="BinaryValueDlg.h" />
     <ClInclude Include="ChangeValueCommand.h" />
     <ClInclude Include="CommandManager.h" />
+    <ClInclude Include="CommandLine.h" />
     <ClInclude Include="ConnectRegistryDlg.h" />
     <ClInclude Include="CopyKeyCommand.h" />
     <ClInclude Include="CopyValueCommand.h" />
@@ -398,6 +399,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="QuickFilterBar.h" />
     <ClInclude Include="RegExp.h" />
+    <ClInclude Include="RegEditBridge.h" />
     <ClInclude Include="RegExportImport.h" />
     <ClInclude Include="Registry.h" />
     <ClInclude Include="RegistryKey.h" />
@@ -417,6 +419,7 @@
     <ClCompile Include="BinaryValueDlg.cpp" />
     <ClCompile Include="ChangeValueCommand.cpp" />
     <ClCompile Include="CommandManager.cpp" />
+    <ClCompile Include="CommandLine.cpp" />
     <ClCompile Include="ConnectRegistryDlg.cpp" />
     <ClCompile Include="CopyKeyCommand.cpp" />
     <ClCompile Include="CopyValueCommand.cpp" />
@@ -461,6 +464,7 @@
     </ClCompile>
     <ClCompile Include="QuickFilterBar.cpp" />
     <ClCompile Include="RegExp.cpp" />
+    <ClCompile Include="RegEditBridge.cpp" />
     <ClCompile Include="RegExportImport.cpp" />
     <ClCompile Include="Registry.cpp" />
     <ClCompile Include="RegistryKey.cpp" />

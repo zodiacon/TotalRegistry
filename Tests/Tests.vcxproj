@@ -100,6 +100,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\RegExp\AppCommandBase.cpp" />
+    <ClCompile Include="..\RegExp\CommandLine.cpp" />
     <ClCompile Include="..\RegExp\CopyKeyCommand.cpp" />
     <ClCompile Include="..\RegExp\CopyValueCommand.cpp" />
     <ClCompile Include="..\RegExp\CreateKeyCommand.cpp" />
@@ -109,6 +110,7 @@
     <ClCompile Include="..\RegExp\ImportRegFileCommand.cpp" />
     <ClCompile Include="..\RegExp\KeyBackup.cpp" />
     <ClCompile Include="..\RegExp\KeyWatcher.cpp" />
+    <ClCompile Include="..\RegExp\LocationManager.cpp" />
     <ClCompile Include="..\RegExp\RegExportImport.cpp" />
     <ClCompile Include="..\RegExp\Registry.cpp" />
     <ClCompile Include="..\RegExp\RegistryKey.cpp" />
@@ -120,6 +122,7 @@
     <ClCompile Include="..\RegExp\SecurityInformation.cpp" />
     <ClCompile Include="..\RegExp\ValueDecoder.cpp" />
     <!-- tests -->
+    <ClCompile Include="CommandLineTests.cpp" />
     <ClCompile Include="CopyTests.cpp" />
     <ClCompile Include="KeyBackupTests.cpp" />
     <ClCompile Include="KeyWatcherTests.cpp" />

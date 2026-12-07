@@ -5,20 +5,58 @@
 #include "WTLHelper.h"
 #include "SecurityHelper.h"
 #include "AppSettings.h"
+#include "CommandLine.h"
+#include "RegExportImport.h"
+#include "ImportRegFileCommand.h"
 
 CAppModule _Module;
 AppSettings _Settings;
 
+namespace {
+	// regedit.exe /s file.reg, run by scripts: import without any UI, like RegEdit
+	int ImportSilently(CString const& fileName) {
+		if (fileName.IsEmpty())
+			return 0;
+		std::vector<RegFileKey> keys;
+		CString error;
+		if (!RegExportImport::Parse(fileName, keys, error))
+			return 1;
+		ImportRegFileCommand cmd(fileName, std::move(keys));
+		return cmd.Execute() && cmd.GetErrors().empty() ? 0 : 1;
+	}
+
+	// where RegEdit would open; tools such as Sysinternals RegJump set it before running RegEdit
+	CString GetRegEditLastKey() {
+		CRegKey key;
+		if (ERROR_SUCCESS != key.Open(HKEY_CURRENT_USER, CommandLine::RegEditKey, KEY_QUERY_VALUE))
+			return L"";
+		WCHAR path[2048];
+		ULONG chars = _countof(path);
+		if (ERROR_SUCCESS != key.QueryStringValue(L"LastKey", path, &chars))
+			return L"";
+		return CommandLine::FromRegEditPath(path);
+	}
+}
+
 int Run(LPTSTR lpstrCmdLine = nullptr, int nCmdShow = SW_SHOWDEFAULT) {
+	auto args = CommandLine::Parse(lpstrCmdLine);
+	if (!args.Unsupported.IsEmpty()) {
+		AtlMessageBox(nullptr, (PCWSTR)(L"The RegEdit option " + args.Unsupported + L" is not supported by Total Registry."),
+			IDS_APP_TITLE, MB_ICONWARNING);
+		return 1;
+	}
+	if (args.Silent)
+		return ImportSilently(args.ImportFile);
+
 	CMessageLoop theLoop;
 	_Module.AddMessageLoop(&theLoop);
 
 	CMainFrame wndMain;
-
-	CString cmdline(lpstrCmdLine);
-	cmdline.Trim(L" \"");
-	if (!cmdline.IsEmpty() && cmdline.Right(11).CompareNoCase(L"regedit.exe") != 0) 
-		wndMain.SetStartKey(cmdline);
+	if (args.AsRegEdit && args.ImportFile.IsEmpty())
+		wndMain.SetStartKey(GetRegEditLastKey(), true);
+	else
+		wndMain.SetStartKey(args.StartKey);
+	wndMain.SetImportFile(args.ImportFile);
 
 	if (wndMain.CreateEx() == nullptr) {
 		ATLTRACE(_T("Main window creation failed!\n"));

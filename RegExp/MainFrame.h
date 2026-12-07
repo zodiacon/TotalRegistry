@@ -18,6 +18,7 @@
 #include "KeyWatcher.h"
 #include "SnapshotDlg.h"
 #include "MonitorDlg.h"
+#include "RegEditBridge.h"
 #include <CustomSplitterWindow.h>
 
 class CFindAllDlg;
@@ -66,7 +67,10 @@ public:
 	DWORD OnSubItemPrePaint(int, LPNMCUSTOMDRAW cd);
 
 	void RunOnUiThread(std::function<void()> f);
-	void SetStartKey(const CString& key);
+	// quiet: the key is only a suggestion (RegEdit's last key), so a missing key isn't reported
+	void SetStartKey(const CString& key, bool quiet = false);
+	// a .reg file to import (with a preview) once the main window is ready
+	void SetImportFile(const CString& fileName);
 	void SetStatusText(PCWSTR text);
 
 	// IMainFrame
@@ -92,7 +96,7 @@ public:
 	bool DrawItem(LPDRAWITEMSTRUCT dis);
 
 	enum {
-		ID_LOCATION_FIRST = 1500
+		ID_LOCATION_FIRST = 1500, ID_LOCATION_LAST = 1799
 	};
 
 	BEGIN_MSG_MAP(CMainFrame)
@@ -144,12 +148,13 @@ public:
 		COMMAND_ID_HANDLER(ID_VIEW_SELECTALL, OnViewSelectAll)
 		COMMAND_ID_HANDLER(ID_TREE_REFRESH, OnTreeRefresh)
 		COMMAND_ID_HANDLER(ID_SEARCH_FINDNEXT, OnSearchFindNext)
+		COMMAND_ID_HANDLER(ID_SEARCH_FINDPREVIOUS, OnSearchFindPrevious)
 		COMMAND_ID_HANDLER(ID_EDIT_UNDO, OnEditUndo)
 		COMMAND_ID_HANDLER(ID_EDIT_REDO, OnEditRedo)
 		COMMAND_ID_HANDLER(ID_COPY_FULLNAME, OnCopyFullKeyName)
 		COMMAND_ID_HANDLER(ID_COPY_NAME, OnCopyKeyName)
 		COMMAND_ID_HANDLER(ID_SEARCH_FINDALL, OnFindAll)
-		COMMAND_RANGE_HANDLER(ID_LOCATION_FIRST, ID_LOCATION_FIRST + 49, OnKnownLocation)
+		COMMAND_RANGE_HANDLER(ID_LOCATION_FIRST, ID_LOCATION_LAST, OnKnownLocation)
 		COMMAND_ID_HANDLER(ID_KEY_PERMISSIONS, OnKeyPermissions)
 		COMMAND_ID_HANDLER(ID_KEY_PROPERTIES, OnProperties)
 		COMMAND_ID_HANDLER(ID_SEARCH_QUICKFIND, OnQuickFind)
@@ -173,6 +178,7 @@ public:
 		COMMAND_ID_HANDLER(ID_KEY_ADDBOOKMARK, OnAddBookmark)
 		COMMAND_ID_HANDLER(ID_DELETE_BOOKMARK, OnDeleteBookmark)
 		COMMAND_ID_HANDLER(ID_LOCATIONS_MANAGE, OnManageLocations)
+		COMMAND_ID_HANDLER(ID_LOCATIONS_IMPORTREGEDITFAVORITES, OnImportRegEditFavorites)
 		COMMAND_ID_HANDLER(ID_GOTOHIVE_CURRENTUSER, OnGotoHive)
 		COMMAND_ID_HANDLER(ID_GOTOHIVE_LOCALMACHINE, OnGotoHive)
 		COMMAND_ID_HANDLER(ID_GOTOHIVE_CLASSESROOT, OnGotoHive)
@@ -268,6 +274,7 @@ private:
 	LRESULT OnEditFind(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnRunOnUIThread(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/);
 	LRESULT OnSearchFindNext(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
+	LRESULT OnSearchFindPrevious(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditRename(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnEditCopy(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnEditCut(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
@@ -312,6 +319,9 @@ private:
 	LRESULT OnAddBookmark(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnDeleteBookmark(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnManageLocations(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
+	LRESULT OnImportRegEditFavorites(WORD, WORD, HWND, BOOL&);
+	// quiet: report only when favorites were added
+	int ImportRegEditFavorites(bool quiet);
 	LRESULT OnViewSelectAll(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnGotoHive(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 
@@ -374,6 +384,7 @@ private:
 	enum : UINT { ToolBarBand, QuickFilterBand, AddressBarBand };
 	void ShowBand(UINT id, bool show);
 	void RemoveNewValueRow();
+	void UpdateRegEditBridge();
 	void InitLocations();
 	HTREEITEM BuildKeyPath(const CString& path, bool accessible);
 	CTreeItem AddBookmark(HTREEITEM hItem);
@@ -409,6 +420,8 @@ private:
 	CEdit m_QuickSearch;
 	HANDLE m_hSingleInstMutex{ nullptr };
 	CString m_StartKey;
+	bool m_StartKeyQuiet{ false };
+	CString m_ImportFile;
 	CComObject<CEnumStrings>* m_AutoCompleteStrings{ nullptr };
 	CFont m_Font;
 	CKeysHandlesDlg m_HandlesDlg;
@@ -419,6 +432,8 @@ private:
 	CFindAllDlg* m_pFindAll{ nullptr };
 	std::unique_ptr<CSnapshotDlg> m_Snapshots;
 	std::unique_ptr<CMonitorDlg> m_MonitorDlg;
+	// stands in for RegEdit's window while TotalReg replaces RegEdit
+	std::unique_ptr<CRegEditBridge> m_RegEditBridge;
 	bool m_ReadOnly{ true };
 	bool m_UpdateNoDelay{ false };
 	bool m_NewLocation{ false };

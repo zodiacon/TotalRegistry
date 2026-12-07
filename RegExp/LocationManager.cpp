@@ -2,6 +2,7 @@
 #include "LocationManager.h"
 #include "IniFile.h"
 #include "RegistryKey.h"
+#include "CommandLine.h"
 
 bool LocationManager::LoadFromRegistry(PCWSTR path) {
     path = GetPath(path);
@@ -140,6 +141,46 @@ bool LocationManager::Replace(CString const& name, CString const& newName) {
 
 void LocationManager::Add(CString const& name, CString const& path) {
     m_Items.insert({ name, path });
+}
+
+int LocationManager::ImportRegEditFavorites(HKEY hFavorites) {
+    int added = 0;
+    WCHAR name[256];
+    for (DWORD i = 0; ; i++) {
+        DWORD nameLen = _countof(name), type = 0, size = 0;
+        auto error = ::RegEnumValue(hFavorites, i, name, &nameLen, nullptr, &type, nullptr, &size);
+        if (error == ERROR_NO_MORE_ITEMS)
+            break;
+        if (error != ERROR_SUCCESS || type != REG_SZ || size < sizeof(WCHAR) || nameLen == 0)
+            continue;
+
+        std::wstring data(size / sizeof(WCHAR) + 1, 0);
+        nameLen = _countof(name);
+        if (ERROR_SUCCESS != ::RegEnumValue(hFavorites, i, name, &nameLen, nullptr, &type, (BYTE*)data.data(), &size))
+            continue;
+        auto path = CommandLine::FromRegEditPath(data.c_str());
+        if (path.IsEmpty())
+            continue;
+
+        bool exists = false;
+        for (auto& [_, p] : m_Items)
+            if (p.CompareNoCase(path) == 0) {
+                exists = true;
+                break;
+            }
+        if (exists)
+            continue;
+
+        // a slash in a name would start a submenu
+        CString displayName(name);
+        displayName.Replace(L'/', L'-');
+        auto fullName = CString(RegEditFavoritesGroup) + L"/" + displayName;
+        if (m_Items.contains(fullName))
+            continue;
+        m_Items.insert({ fullName, path });
+        added++;
+    }
+    return added;
 }
 
 void LocationManager::Clear() {

@@ -132,6 +132,12 @@
     <ClInclude Include="FindAllDlg.h">
       <Filter>Dialogs</Filter>
     </ClInclude>
+    <ClInclude Include="RegEditBridge.h">
+      <Filter>Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="CommandLine.h">
+      <Filter>Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="Helpers.h">
       <Filter>Helpers</Filter>
     </ClInclude>
@@ -253,6 +259,12 @@
     </ClCompile>
     <ClCompile Include="FindAllDlg.cpp">
       <Filter>Dialogs</Filter>
+    </ClCompile>
+    <ClCompile Include="RegEditBridge.cpp">
+      <Filter>Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="CommandLine.cpp">
+      <Filter>Helpers</Filter>
     </ClCompile>
     <ClCompile Include="Helpers.cpp">
       <Filter>Helpers</Filter>

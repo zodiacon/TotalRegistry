@@ -22,6 +22,10 @@ public:
 	bool Replace(CString const& name, CString const& newName);
 
 	void Add(CString const& name, CString const& path);
+	// adds RegEdit's favorites (the values of hFavorites, normally HKCU\...\Applets\Regedit\Favorites) as
+	// "RegEdit Favorites/<name>", skipping keys already in the list; returns the number added
+	int ImportRegEditFavorites(HKEY hFavorites);
+	static inline PCWSTR RegEditFavoritesGroup = L"RegEdit Favorites";
 	void Clear();
 	CString GetPathByName(CString const& name) const;
 
