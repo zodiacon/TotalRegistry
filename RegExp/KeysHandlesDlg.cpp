@@ -226,11 +226,15 @@ LRESULT CKeysHandlesDlg::OnPermissions(WORD, WORD wID, HWND, BOOL&) {
 	auto index = m_List.GetSelectionMark();
 	ATLASSERT(index >= 0);
 	auto& item = m_Handles[index];
-	auto hDup = SecurityHelper::DupHandle(ULongToHandle(item.Handle), item.ProcessId, READ_CONTROL | KEY_WRITE);
-	if(!hDup)
+	bool readonly = false;
+	auto hDup = SecurityHelper::DupHandle(ULongToHandle(item.Handle), item.ProcessId,
+		READ_CONTROL | WRITE_DAC | WRITE_OWNER | KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE);
+	if (!hDup) {
 		hDup = SecurityHelper::DupHandle(ULongToHandle(item.Handle), item.ProcessId, READ_CONTROL);
+		readonly = true;
+	}
 	if (hDup) {
-		CSecurityInformation si(hDup, item.Name, false);
+		CSecurityInformation si(hDup, item.Name, readonly);
 		WTLHelper::SuspendHook();
 		::EditSecurity(m_hWnd, &si);
 		WTLHelper::ResumeHook();

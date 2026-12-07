@@ -71,6 +71,10 @@ private:
 	};
 
 	void AddPendingResults();
+	// a found key: its Path is the key's own path (a value has a name or data)
+	static bool IsKey(ListItem const& item) {
+		return item.Name.IsEmpty() && item.Data.IsEmpty();
+	}
 	bool CheckButton(UINT id, FindOptions options, FindOptions value);
 	FindOptions UpdateOptions();
 

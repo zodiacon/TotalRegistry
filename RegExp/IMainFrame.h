@@ -2,6 +2,13 @@
 
 struct AppSettings;
 
+// a key (Path is its parent's path) or a value (Path is its key's path)
+struct RegistryItemRef {
+	CString Path;
+	CString Name;
+	bool Key;
+};
+
 struct IMainFrame abstract {
 	virtual void OnFindStart() = 0;
 	virtual void OnFindNext(PCWSTR path, PCWSTR name, PCWSTR data) = 0;
@@ -13,4 +20,6 @@ struct IMainFrame abstract {
 	virtual void DisplayError(PCWSTR text, HWND hWnd = nullptr, DWORD err = ::GetLastError()) const = 0;
 	virtual HTREEITEM GotoKey(CString const&, bool knownToExist) = 0;
 	virtual void QuickFilter(PCWSTR text) = 0;
+	// deletes the items as one command that can be undone; shows errors over hWnd; false if nothing was deleted
+	virtual bool DeleteItems(std::vector<RegistryItemRef> const& items, HWND hWnd) = 0;
 };

@@ -117,6 +117,7 @@
     <ClCompile Include="..\RegExp\RegistrySnapshot.cpp" />
     <ClCompile Include="..\RegExp\RestoreKeyCommand.cpp" />
     <ClCompile Include="..\RegExp\SecurityHelper.cpp" />
+    <ClCompile Include="..\RegExp\SecurityInformation.cpp" />
     <ClCompile Include="..\RegExp\ValueDecoder.cpp" />
     <!-- tests -->
     <ClCompile Include="CopyTests.cpp" />
@@ -131,6 +132,7 @@
     <ClCompile Include="PreviewTests.cpp" />
     <ClCompile Include="RegistryTests.cpp" />
     <ClCompile Include="SearchTests.cpp" />
+    <ClCompile Include="SecurityTests.cpp" />
     <ClCompile Include="SnapshotTests.cpp" />
     <ClCompile Include="TestHelpers.cpp" />
     <ClCompile Include="ValueDecoderTests.cpp" />

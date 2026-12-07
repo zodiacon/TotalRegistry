@@ -34,6 +34,25 @@ HTREEITEM TreeHelper::FindItem(HTREEITEM hParent, PCWSTR path) {
 	return hItem;
 }
 
+HTREEITEM TreeHelper::FindLoadedItem(HTREEITEM hParent, PCWSTR path) const {
+	int start = 0;
+	CString spath(path);
+	if (spath[0] == L'\\') {
+		// skip first
+		spath = spath.Mid(spath.Find(L'\\', 1));
+	}
+	while (true) {
+		auto name = spath.Tokenize(L"\\", start);
+		if (name.IsEmpty())
+			break;
+		auto hItem = FindChild(hParent, name);
+		if (!hItem)
+			break;
+		hParent = hItem;
+	}
+	return hParent;
+}
+
 int TreeHelper::DeleteChildren(HTREEITEM hItem) {
 	int count = 0;
 	hItem = m_TV.GetChildItem(hItem);

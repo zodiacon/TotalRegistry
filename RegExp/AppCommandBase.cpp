@@ -14,9 +14,16 @@ int AppCommandList::GetCount() const {
 }
 
 bool AppCommandList::Execute() {
-	for (auto& cmd : m_Commands)
-		if (!cmd->Execute())
+	for (size_t i = 0; i < m_Commands.size(); i++) {
+		if (!m_Commands[i]->Execute()) {
+			// all or nothing: undo the commands that already ran
+			auto error = ::GetLastError();
+			while (i-- > 0)
+				m_Commands[i]->Undo();
+			::SetLastError(error);
 			return false;
+		}
+	}
 	return InvokeCallback(true);
 }
 

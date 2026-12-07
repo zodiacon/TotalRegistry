@@ -321,16 +321,65 @@ LRESULT CFindAllDlg::OnCopy(WORD, WORD wID, HWND, BOOL&) {
     return 0;
 }
 
-LRESULT CFindAllDlg::OnDelete(WORD, WORD wID, HWND, BOOL&) {
-    if (m_List.GetSelectedCount() == 0)
-        m_Items.clear();
-    else {
-        int n = -1, offset = 0;
-        while ((n = m_List.GetNextItem(n, LVIS_SELECTED)) >= 0) {
-            m_Items.erase(m_Items.begin() + n - offset);
-            offset++;
-        }
+namespace {
+    // whether path is root or below it
+    bool IsInTree(CString const& path, CString const& root) {
+        return path.CompareNoCase(root) == 0 ||
+            (path.GetLength() > root.GetLength() && path[root.GetLength()] == L'\\' && path.Left(root.GetLength()).CompareNoCase(root) == 0);
     }
+}
+
+LRESULT CFindAllDlg::OnDelete(WORD, WORD wID, HWND, BOOL&) {
+    std::vector<int> rows;
+    for (int n = -1; (n = m_List.GetNextItem(n, LVIS_SELECTED)) >= 0; )
+        rows.push_back(n);
+    if (rows.empty())
+        return 0;
+
+    // a key's result is the key's own path; the keys go first, so items inside them can be left out
+    std::vector<CString> keys;
+    for (auto row : rows)
+        if (IsKey(m_Items[row]))
+            keys.push_back(m_Items[row].Path);
+    auto insideKey = [&](CString const& path, CString const* self) {
+        return std::ranges::any_of(keys, [&](auto& key) { return &key != self && IsInTree(path, key); });
+    };
+
+    std::vector<RegistryItemRef> items;
+    for (auto& key : keys) {
+        auto bs = key.ReverseFind(L'\\');
+        if (bs <= 0 || (key[0] == L'\\' && key.Find(L'\\', 1) == bs)) {
+            AtlMessageBox(m_hWnd, (PCWSTR)(L"Cannot delete the root key " + key + L"."), IDS_APP_TITLE, MB_ICONERROR);
+            return 0;
+        }
+        if (!insideKey(key, &key))
+            items.push_back({ key.Left(bs), key.Mid(bs + 1), true });
+    }
+    for (auto row : rows) {
+        auto& item = m_Items[row];
+        if (!IsKey(item) && !insideKey(item.Path, nullptr))
+            items.push_back({ item.Path, item.Name, false });
+    }
+
+    CString text;
+    text.Format(L"Delete %d selected item(s) from the Registry?\nUse Edit / Undo in the main window to bring them back.", (int)rows.size());
+    if (AtlMessageBox(m_hWnd, (PCWSTR)text, IDS_APP_TITLE, MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
+        return 0;
+
+    if (!m_pFrame->DeleteItems(items, m_hWnd))
+        return 0;
+
+    // the selected results are gone, and so is anything found inside the deleted keys
+    std::vector<bool> deleted(m_Items.size());
+    for (auto row : rows)
+        deleted[row] = true;
+    std::vector<ListItem> remaining;
+    for (size_t i = 0; i < m_Items.size(); i++)
+        if (!deleted[i] && !insideKey(m_Items[i].Path, nullptr))
+            remaining.push_back(std::move(m_Items[i]));
+    m_Items = std::move(remaining);
+
+    m_List.SetItemState(-1, 0, LVIS_SELECTED);
     m_List.SetItemCountEx((int)m_Items.size(), LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
     m_List.RedrawItems(m_List.GetTopIndex(), m_List.GetTopIndex() + m_List.GetCountPerPage());
     return 0;

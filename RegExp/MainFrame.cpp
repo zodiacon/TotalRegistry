@@ -524,6 +524,12 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UISetCheck(ID_VIEW_ADDRESSBAR, AppSettings::Get().ViewAddressBar());
 	UISetCheck(ID_VIEW_TOOLBAR, AppSettings::Get().ViewToolBar());
 	UISetCheck(ID_VIEW_STATUSBAR, AppSettings::Get().ViewStatusBar());
+	if (!AppSettings::Get().ViewToolBar())
+		ShowBand(ToolBarBand, false);
+	if (!AppSettings::Get().ViewAddressBar())
+		ShowBand(AddressBarBand, false);
+	if (!AppSettings::Get().ViewStatusBar())
+		m_StatusBar.ShowWindow(SW_HIDE);
 
 	SetDarkMode(AppSettings::Get().DarkMode());
 
@@ -1503,7 +1509,8 @@ LRESULT CMainFrame::OnKeyPermissions(WORD, WORD, HWND, BOOL&) {
 		path += L"\\" + item.Name;
 	}
 	auto readonly = m_ReadOnly;
-	auto key = Registry::OpenKey(path, READ_CONTROL | (readonly ? 0 : (WRITE_DAC | WRITE_OWNER)));
+	// changing permissions also updates the subkeys that inherit them, so they're enumerated
+	auto key = Registry::OpenKey(path, READ_CONTROL | (readonly ? 0 : (WRITE_DAC | WRITE_OWNER | KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE)));
 	if (!key && ::GetLastError() == ERROR_ACCESS_DENIED) {
 		key = Registry::OpenKey(path, READ_CONTROL);
 		readonly = true;
@@ -1913,7 +1920,7 @@ LRESULT CMainFrame::OnViewAddressBar(WORD, WORD id, HWND, BOOL&) {
 	auto view = !s.ViewAddressBar();
 	s.ViewAddressBar(view);
 	UISetCheck(id, view);
-	ShowBand(1, view);
+	ShowBand(AddressBarBand, view);
 
 	return 0;
 }
@@ -1921,7 +1928,7 @@ LRESULT CMainFrame::OnViewAddressBar(WORD, WORD id, HWND, BOOL&) {
 LRESULT CMainFrame::OnViewToolBar(WORD, WORD id, HWND, BOOL&) {
 	bool show;
 	AppSettings::Get().ViewToolBar(show = !AppSettings::Get().ViewToolBar());
-	ShowBand(0, show);
+	ShowBand(ToolBarBand, show);
 	UISetCheck(id, show);
 
 	return 0;
@@ -2631,6 +2638,42 @@ bool CMainFrame::RefreshItem(HTREEITEM hItem) {
 	return true;
 }
 
+bool CMainFrame::DeleteItems(std::vector<RegistryItemRef> const& items, HWND hWnd) {
+	if (m_ReadOnly) {
+		AtlMessageBox(hWnd, L"Read Only mode is on. Turn off Edit / Read Only to delete.", IDS_APP_TITLE, MB_ICONWARNING);
+		return false;
+	}
+	if (items.empty())
+		return false;
+
+	// the keys whose contents change; the deleted items may be anywhere, so the tree isn't expanded to show them
+	std::vector<CString> keys;
+	for (auto& item : items)
+		keys.push_back(item.Path);
+	auto cb = [this, keys](auto&, bool) {
+		TreeHelper th(m_Tree);
+		for (auto& path : keys)
+			SyncTreeItem(th.FindLoadedItem(path[0] == L'\\' ? m_hRealReg : m_hStdReg, path));
+		UpdateList();
+		return true;
+	};
+
+	auto list = std::make_shared<AppCommandList>(L"Delete", cb);
+	for (auto& item : items) {
+		if (item.Key)
+			list->AddCommand(std::make_shared<DeleteKeyCommand>(item.Path, item.Name));
+		else
+			list->AddCommand(std::make_shared<DeleteValueCommand>(item.Path, item.Name));
+	}
+	if (list->GetCount() == 1)
+		list->SetCommandName(list->GetCommand(0)->GetCommandName());
+	auto ok = m_CmdMgr.AddCommand(list);
+	if (!ok)
+		DisplayError(L"Delete failed", hWnd);
+	UpdateUI();
+	return ok;
+}
+
 void CMainFrame::DisplayError(PCWSTR msg, HWND hWnd, DWORD error) const {
 	CString text(msg);
 	if (error != ERROR_SUCCESS)
@@ -2843,9 +2886,11 @@ HTREEITEM CMainFrame::GotoKey(const CString& path, bool knownToExist) {
 	return hItem;
 }
 
-void CMainFrame::ShowBand(int index, bool show) {
+void CMainFrame::ShowBand(UINT id, bool show) {
 	CReBarCtrl rb(m_hWndToolBar);
-	rb.ShowBand(index, show);
+	// AddSimpleReBarBand numbers the bands from ATL_IDW_BAND_FIRST in the order they're added
+	if (auto index = rb.IdToIndex(ATL_IDW_BAND_FIRST + id); index >= 0)
+		rb.ShowBand(index, show);
 	UpdateLayout();
 }
 
@@ -2963,10 +3008,12 @@ AppCommandCallback<DeleteKeyCommand> CMainFrame::GetDeleteKeyCommandCallback() {
 		auto real = cmd.GetPath()[0] == L'\\';
 		auto hParent = th.FindItem(real ? m_hRealReg : m_hStdReg, cmd.GetPath());
 		ATLASSERT(hParent);
+		if (!hParent)
+			return true;
 		if (execute) {
-			auto hItem = th.FindChild(hParent, cmd.GetName());
-			ATLASSERT(hItem);
-			m_Tree.DeleteItem(hItem);
+			// never delete a null item: that deletes the whole tree
+			if (auto hItem = th.FindChild(hParent, cmd.GetName()))
+				m_Tree.DeleteItem(hItem);
 		}
 		else {
 			//

@@ -189,3 +189,19 @@ TEST_CASE("Elevated: importing a hive file can be undone", "[restore][elevated]"
 	REQUIRE(cmd.Undo());
 	CHECK(scratch.Dump(L"Target") == targetBefore);
 }
+
+TEST_CASE("A command list that fails undoes the commands that ran", "[delete]") {
+	ScratchKey scratch;
+	CreateVictim(scratch);
+	auto before = scratch.Dump();
+	int callbacks = 0;
+
+	AppCommandList list(L"Delete", [&](auto&, bool) { callbacks++; return true; });
+	list.AddCommand(std::make_shared<DeleteKeyCommand>(scratch.Path(), L"Victim"));
+	list.AddCommand(std::make_shared<DeleteKeyCommand>(scratch.Path(), L"Missing"));
+	::SetLastError(ERROR_SUCCESS);
+	CHECK_FALSE(list.Execute());
+	CHECK(::GetLastError() != ERROR_SUCCESS);
+	CHECK(scratch.Dump() == before);
+	CHECK(callbacks == 0);
+}

@@ -63,6 +63,9 @@
     <ClCompile Include="..\RegExp\RestoreKeyCommand.cpp">
       <Filter>App Sources</Filter>
     </ClCompile>
+    <ClCompile Include="..\RegExp\SecurityInformation.cpp">
+      <Filter>App Sources</Filter>
+    </ClCompile>
     <ClCompile Include="..\RegExp\SecurityHelper.cpp">
       <Filter>App Sources</Filter>
     </ClCompile>
@@ -100,6 +103,9 @@
       <Filter>Tests</Filter>
     </ClCompile>
     <ClCompile Include="RegistryTests.cpp">
+      <Filter>Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="SecurityTests.cpp">
       <Filter>Tests</Filter>
     </ClCompile>
     <ClCompile Include="SearchTests.cpp">

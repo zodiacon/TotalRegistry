@@ -79,6 +79,7 @@ public:
 	CString GetCurrentKeyPath() override;
 	void DisplayError(PCWSTR msg, HWND hWnd = nullptr, DWORD error = ::GetLastError()) const override;
 	void QuickFilter(PCWSTR text) override;
+	bool DeleteItems(std::vector<RegistryItemRef> const& items, HWND hWnd) override;
 
 	CString GetColumnText(HWND, int row, int col) const;
 
@@ -369,7 +370,9 @@ private:
 	INT_PTR ShowValueProperties(RegistryItem& item, int index);
 	void SetDarkMode(bool dark);
 	HTREEITEM GotoKey(const CString& path, bool knownToExist = false);
-	void ShowBand(int index, bool show);
+	// the rebar's bands, in the order OnCreate adds them
+	enum : UINT { ToolBarBand, QuickFilterBand, AddressBarBand };
+	void ShowBand(UINT id, bool show);
 	void InitLocations();
 	HTREEITEM BuildKeyPath(const CString& path, bool accessible);
 	CTreeItem AddBookmark(HTREEITEM hItem);
