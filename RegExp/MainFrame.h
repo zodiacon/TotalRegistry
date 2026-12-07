@@ -373,6 +373,7 @@ private:
 	// the rebar's bands, in the order OnCreate adds them
 	enum : UINT { ToolBarBand, QuickFilterBand, AddressBarBand };
 	void ShowBand(UINT id, bool show);
+	void RemoveNewValueRow();
 	void InitLocations();
 	HTREEITEM BuildKeyPath(const CString& path, bool accessible);
 	CTreeItem AddBookmark(HTREEITEM hItem);
@@ -399,7 +400,11 @@ private:
 	CTreeItem m_hLocalRoot, m_hStdReg, m_hRealReg, m_hBookmarks;
 	NodeType m_CurrentNodeType{ NodeType::None };
 	int m_CurrentSelectedItem{ -1 };
+	// the list's label edit in progress (or about to start)
 	Operation m_CurrentOperation{ Operation::None };
+	// the placeholder item of a key being created in the tree; any other tree edit is a rename
+	HTREEITEM m_NewKeyItem{ nullptr };
+	bool m_NewKeyVolatile{ false };
 	CFindDlg m_FindDlg;
 	CEdit m_QuickSearch;
 	HANDLE m_hSingleInstMutex{ nullptr };

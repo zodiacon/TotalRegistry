@@ -992,8 +992,13 @@ LRESULT CMainFrame::OnNewKey(WORD, WORD id, HWND, BOOL&) {
 	m_Tree.GetSelectedItem().Expand(TVE_EXPAND);
 	auto hItem = InsertKeyItem(m_Tree.GetSelectedItem(), L"(NewKey)");
 	hItem.EnsureVisible();
-	m_CurrentOperation = id == ID_NEW_VOLATILEKEY ? Operation::CreateVolatileKey : Operation::CreateKey;
-	m_Tree.EditLabel(hItem);
+	m_NewKeyItem = hItem;
+	m_NewKeyVolatile = id == ID_NEW_VOLATILEKEY;
+	if (!m_Tree.EditLabel(hItem)) {
+		// editing was refused: don't leave an item for a key that doesn't exist
+		m_NewKeyItem = nullptr;
+		m_Tree.DeleteItem(hItem);
+	}
 	return 0;
 }
 
@@ -1022,22 +1027,23 @@ LRESULT CMainFrame::OnEditReadOnly(WORD, WORD id, HWND, BOOL&) {
 
 LRESULT CMainFrame::OnTreeBeginEdit(int, LPNMHDR hdr, BOOL&) {
 	auto tv = (NMTVDISPINFO*)hdr;
-	auto prevent = m_ReadOnly || (GetNodeData(tv->item.hItem) & (NodeType::Key | NodeType::Predefined)) != NodeType::Key;
-	if (!prevent && m_CurrentOperation == Operation::None)
-		m_CurrentOperation = Operation::RenameKey;
-
-	return prevent;
+	return m_ReadOnly || (GetNodeData(tv->item.hItem) & (NodeType::Key | NodeType::Predefined)) != NodeType::Key;
 }
 
 LRESULT CMainFrame::OnTreeEndEdit(int, LPNMHDR hdr, BOOL&) {
 	auto& item = ((NMTVDISPINFO*)hdr)->item;
-	auto op = m_CurrentOperation;
-	m_CurrentOperation = Operation::None;
+	//
+	// creating a key or renaming one is decided by the item being edited, not by state set earlier:
+	// state left over from an edit that ended some other way turned renames into creations,
+	// so ending a rename without a change deleted the key's item (#91)
+	//
+	auto op = item.hItem == m_NewKeyItem ? (m_NewKeyVolatile ? Operation::CreateVolatileKey : Operation::CreateKey) : Operation::RenameKey;
+	m_NewKeyItem = nullptr;
 	if (item.pszText == nullptr) {
 		//
 		// cancelled
 		//
-		if (op == Operation::CreateKey || op == Operation::CreateVolatileKey)
+		if (op != Operation::RenameKey)
 			m_Tree.DeleteItem(item.hItem);
 		return FALSE;
 	}
@@ -1235,7 +1241,6 @@ LRESULT CMainFrame::OnSearchFindNext(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*
 
 LRESULT CMainFrame::OnEditRename(WORD, WORD, HWND, BOOL&) {
 	if (::GetFocus() == m_Tree) {
-		m_CurrentOperation = Operation::RenameKey;
 		m_Tree.EditLabel(m_Tree.GetSelectedItem());
 	}
 	else if (::GetFocus() == m_List) {
@@ -1539,20 +1544,29 @@ LRESULT CMainFrame::OnNewValue(WORD, WORD id, HWND, BOOL&) {
 	m_Items.push_back(item);
 	m_List.SetItemCountEx(m_List.GetItemCount() + 1, LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
 	m_CurrentOperation = Operation::CreateValue;
-	m_List.EditLabel((int)m_Items.size() - 1);
+	if (!m_List.EditLabel((int)m_Items.size() - 1))
+		RemoveNewValueRow();
 	return 0;
+}
+
+void CMainFrame::RemoveNewValueRow() {
+	// the row OnNewValue added for a value that wasn't created
+	m_CurrentOperation = Operation::None;
+	if (!m_Items.empty())
+		m_Items.erase(m_Items.size() - 1);
+	m_List.SetItemCountEx((int)m_Items.size(), LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
+	m_List.Invalidate();
 }
 
 LRESULT CMainFrame::OnListBeginEdit(int /*idCtrl*/, LPNMHDR pnmh, BOOL& /*bHandled*/) {
 	if (m_ReadOnly)
 		return TRUE;
 
-	if (m_CurrentOperation != Operation::None)
-		return FALSE;
-
+	// a new value's row is being named; any other edit renames its item, whatever was set before
 	auto lv = (NMLVDISPINFO*)pnmh;
 	auto& item = m_Items[lv->item.iItem];
-	m_CurrentOperation = item.Key ? Operation::RenameKey : Operation::RenameValue;
+	if (m_CurrentOperation != Operation::CreateValue || lv->item.iItem != (int)m_Items.size() - 1)
+		m_CurrentOperation = item.Key ? Operation::RenameKey : Operation::RenameValue;
 	return FALSE;
 }
 
@@ -2097,8 +2111,11 @@ LRESULT CMainFrame::OnViewSelectAll(WORD, WORD, HWND, BOOL&) {
 
 LRESULT CMainFrame::OnListEndEdit(int /*idCtrl*/, LPNMHDR pnmh, BOOL& /*bHandled*/) {
 	auto lv = (NMLVDISPINFO*)pnmh;
+	auto op = std::exchange(m_CurrentOperation, Operation::None);
 	if (lv->item.pszText == nullptr) {
 		// cancelled
+		if (op == Operation::CreateValue)
+			RemoveNewValueRow();
 		return FALSE;
 	}
 
@@ -2107,7 +2124,7 @@ LRESULT CMainFrame::OnListEndEdit(int /*idCtrl*/, LPNMHDR pnmh, BOOL& /*bHandled
 	auto index = lv->item.iItem;
 	auto& item = m_Items[index];
 	auto path = GetFullNodePath(hItem);
-	switch (m_CurrentOperation) {
+	switch (op) {
 		case Operation::RenameKey:
 			cmd = std::make_shared<RenameKeyCommand>(path, item.Name, lv->item.pszText);
 			break;
@@ -2139,10 +2156,10 @@ LRESULT CMainFrame::OnListEndEdit(int /*idCtrl*/, LPNMHDR pnmh, BOOL& /*bHandled
 	LRESULT rv = FALSE;
 	ATLASSERT(cmd);
 	if (cmd) {
-		auto op = m_CurrentOperation;
-		m_CurrentOperation = Operation::None;
 		if (!m_CmdMgr.AddCommand(cmd)) {
 			DisplayError(L"Failed to " + cmd->GetCommandName());
+			if (op == Operation::CreateValue)
+				RemoveNewValueRow();
 		}
 		else {
 			switch (op) {
