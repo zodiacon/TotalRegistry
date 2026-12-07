@@ -15,22 +15,18 @@ bool CopyValueCommand::Execute() {
 	if (!target)
 		return false;
 
-	DWORD size = 0;
-	int i = 1;
-	auto tname = GetName();
-	LSTATUS error;
-	while (ERROR_SUCCESS == (error = target.QueryValue(tname, nullptr, nullptr, &size))) {
-		// value already exists
-		if (i++ == 1)
-			tname = "Copy Of" + m_Name;
-		else
-			tname.Format(L"Copy(%d) Of %s", i, m_Name);
-	}
-	if (error != ERROR_FILE_NOT_FOUND) {
+	LSTATUS error = ERROR_SUCCESS;
+	m_TargetName = Registry::GetCopyName(m_Name, [&](auto& name) {
+		DWORD size = 0;
+		auto status = target.QueryValue(name, nullptr, nullptr, &size);
+		if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
+			error = status;
+		return status != ERROR_FILE_NOT_FOUND;
+		});
+	if (error != ERROR_SUCCESS) {
 		::SetLastError(error);
 		return false;
 	}
-	m_TargetName = tname;
 
 	if (!Registry::CopyValue(key.Get(), target.Get(), GetName(), m_TargetName))
 		return false;

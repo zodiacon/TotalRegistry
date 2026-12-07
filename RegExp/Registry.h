@@ -88,6 +88,15 @@ struct Registry final {
 	static CString StdPathToKernelPath(CString const& path);
 	// details of a key (a link key itself, not its target); false if it can't be opened
 	static bool GetKeyInfo(CString const& path, KeyInfo& info);
+	// the same text for every path to a key, e.g. through HKEY_CLASSES_ROOT or a link: its kernel path,
+	// or the normalized path where that isn't available (remote and predefined keys); uppercase, so it can be compared
+	static CString GetKeyIdentity(CString const& path);
+	// whether path and root are the same key
+	static bool IsSameKey(CString const& path, CString const& root);
+	// whether path is root or one of its subkeys
+	static bool IsKeyInTree(CString const& path, CString const& root);
+	// a name for a copy that doesn't exist yet: name, "Copy Of name", "Copy(2) Of name"...
+	static CString GetCopyName(CString const& name, std::function<bool(CString const&)> const& exists);
 	static CString ExpandStrings(const CString& text);
 
 	static bool ConnectRegistry(PCWSTR computerName);

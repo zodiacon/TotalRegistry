@@ -1295,14 +1295,29 @@ LRESULT CMainFrame::OnEditPaste(WORD, WORD, HWND, BOOL&) {
 
 	auto list = std::make_shared<AppCommandList>(nullptr, cb);
 	auto path = GetFullNodePath(m_Tree.GetSelectedItem());
+	bool cut = m_Clipboard.Operation == ClipboardOperation::Cut;
+	if (cut) {
+		// moving a key into itself would delete the copy along with the source
+		for (auto& item : m_Clipboard.Items) {
+			if (item.Key && Registry::IsKeyInTree(path, item.Path + L"\\" + item.Name)) {
+				AtlMessageBox(m_hWnd, (PCWSTR)(L"Cannot move the key " + item.Name + L" into itself or into one of its subkeys."),
+					IDS_APP_TITLE, MB_ICONERROR);
+				return 0;
+			}
+		}
+	}
 	for (auto& item : m_Clipboard.Items) {
+		// moving an item to where it already is does nothing
+		if (cut && Registry::IsSameKey(path, item.Path))
+			continue;
+
 		std::shared_ptr<AppCommand> cmd;
 		if (item.Key)
 			cmd = std::make_shared<CopyKeyCommand>(item.Path, item.Name, path);
 		else
 			cmd = std::make_shared<CopyValueCommand>(item.Path, item.Name, path);
 		list->AddCommand(cmd);
-		if (m_Clipboard.Operation == ClipboardOperation::Cut) {
+		if (cut) {
 			if (item.Key)
 				cmd = std::make_shared<DeleteKeyCommand>(item.Path, item.Name, GetDeleteKeyCommandCallback());
 			else
@@ -1310,6 +1325,8 @@ LRESULT CMainFrame::OnEditPaste(WORD, WORD, HWND, BOOL&) {
 			list->AddCommand(cmd);
 		}
 	}
+	if (list->GetCount() == 0)
+		return 0;
 	if (list->GetCount() == 1)
 		list->SetCommandName(list->GetCommand(0)->GetCommandName());
 	else

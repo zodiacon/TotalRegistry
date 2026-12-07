@@ -15,6 +15,12 @@
     <ClCompile Include="..\RegExp\AppCommandBase.cpp">
       <Filter>App Sources</Filter>
     </ClCompile>
+    <ClCompile Include="..\RegExp\CopyKeyCommand.cpp">
+      <Filter>App Sources</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RegExp\CopyValueCommand.cpp">
+      <Filter>App Sources</Filter>
+    </ClCompile>
     <ClCompile Include="..\RegExp\CreateKeyCommand.cpp">
       <Filter>App Sources</Filter>
     </ClCompile>
@@ -62,6 +68,9 @@
     </ClCompile>
     <ClCompile Include="..\RegExp\ValueDecoder.cpp">
       <Filter>App Sources</Filter>
+    </ClCompile>
+    <ClCompile Include="CopyTests.cpp">
+      <Filter>Tests</Filter>
     </ClCompile>
     <ClCompile Include="KeyBackupTests.cpp">
       <Filter>Tests</Filter>

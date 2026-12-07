@@ -457,6 +457,51 @@ CString Registry::StdPathToKernelPath(CString const& path) {
 	return subKey.IsEmpty() ? kernel : kernel + L"\\" + subKey;
 }
 
+namespace {
+	// the key object's real name (\REGISTRY\...); fails for predefined (pseudo) and remote handles
+	bool QueryKernelName(HKEY hKey, CString& name) {
+		BYTE buffer[4096];
+		ULONG len;
+		if (::NtQueryKey(hKey, KeyInformationClass::Name, buffer, sizeof(buffer), &len) < 0)
+			return false;
+		ULONG nameLength;
+		memcpy(&nameLength, buffer, sizeof(nameLength));
+		name.SetString((PCWSTR)(buffer + sizeof(ULONG)), std::min<ULONG>(nameLength, len - sizeof(ULONG)) / sizeof(WCHAR));
+		return true;
+	}
+}
+
+CString Registry::GetKeyIdentity(CString const& path) {
+	CString identity;
+	if (auto key = OpenKey(path, KEY_QUERY_VALUE); !key || !QueryKernelName(key.Get(), identity)) {
+		if (path.Left(2) != L"\\\\")
+			identity = StdPathToKernelPath(path);
+		if (identity.IsEmpty())
+			identity = Helpers::NormalizePath(path);
+	}
+	identity.TrimRight(L'\\');
+	return identity.MakeUpper();
+}
+
+bool Registry::IsSameKey(CString const& path, CString const& root) {
+	return GetKeyIdentity(path) == GetKeyIdentity(root);
+}
+
+bool Registry::IsKeyInTree(CString const& path, CString const& root) {
+	auto id = GetKeyIdentity(path);
+	auto rootId = GetKeyIdentity(root);
+	return id == rootId || (id.GetLength() > rootId.GetLength() && id.Left(rootId.GetLength() + 1) == rootId + L"\\");
+}
+
+CString Registry::GetCopyName(CString const& name, std::function<bool(CString const&)> const& exists) {
+	if (!exists(name))
+		return name;
+	CString copy(L"Copy Of " + name);
+	for (int i = 2; exists(copy); i++)
+		copy.Format(L"Copy(%d) Of %s", i, (PCWSTR)name);
+	return copy;
+}
+
 bool Registry::GetKeyInfo(CString const& path, KeyInfo& info) {
 	info = KeyInfo();
 	bool remote = path.Left(2) == L"\\\\";
@@ -485,15 +530,9 @@ bool Registry::GetKeyInfo(CString const& path, KeyInfo& info) {
 		info.Class.SetString(className, classLen);
 
 	// the key object's real name and flags; not available for predefined (pseudo) handles
-	BYTE buffer[4096];
-	ULONG len;
-	if (::NtQueryKey(key.Get(), KeyInformationClass::Name, buffer, sizeof(buffer), &len) >= 0) {
-		ULONG nameLength;
-		memcpy(&nameLength, buffer, sizeof(nameLength));
-		info.KernelPath.SetString((PCWSTR)(buffer + sizeof(ULONG)), std::min<ULONG>(nameLength, len - sizeof(ULONG)) / sizeof(WCHAR));
-	}
-	else if (!remote)
+	if (!QueryKernelName(key.Get(), info.KernelPath) && !remote)
 		info.KernelPath = StdPathToKernelPath(path);
+	ULONG len;
 	ULONG flags[3]{};
 	if (::NtQueryKey(key.Get(), KeyInformationClass::Flags, flags, sizeof(flags), &len) >= 0) {
 		info.Volatile = (flags[1] & KeyFlagVolatile) != 0;

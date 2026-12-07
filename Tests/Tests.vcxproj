@@ -100,6 +100,8 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\RegExp\AppCommandBase.cpp" />
+    <ClCompile Include="..\RegExp\CopyKeyCommand.cpp" />
+    <ClCompile Include="..\RegExp\CopyValueCommand.cpp" />
     <ClCompile Include="..\RegExp\CreateKeyCommand.cpp" />
     <ClCompile Include="..\RegExp\CreateLinkCommand.cpp" />
     <ClCompile Include="..\RegExp\DeleteKeyCommand.cpp" />
@@ -117,6 +119,7 @@
     <ClCompile Include="..\RegExp\SecurityHelper.cpp" />
     <ClCompile Include="..\RegExp\ValueDecoder.cpp" />
     <!-- tests -->
+    <ClCompile Include="CopyTests.cpp" />
     <ClCompile Include="KeyBackupTests.cpp" />
     <ClCompile Include="KeyWatcherTests.cpp" />
     <ClCompile Include="KeyInfoTests.cpp" />
