@@ -65,6 +65,14 @@ CommandLine CommandLine::Parse(PCWSTR commandLine) {
 		return result;
 	}
 
+	// TotalReg.exe /s file.reg: import silently, like regedit /s (e.g. in deployment scripts)
+	if (!args.empty() && (args[0].CompareNoCase(L"/s") == 0 || args[0].CompareNoCase(L"-s") == 0)) {
+		result.Silent = true;
+		if (args.size() > 1)
+			result.ImportFile = args[1];
+		return result;
+	}
+
 	// TotalReg.exe [key]: the key may have spaces, without quotes
 	text.Trim(L" \"");
 	if (text.GetLength() > 4 && text.Right(4).CompareNoCase(L".reg") == 0 && ::GetFileAttributes(text) != INVALID_FILE_ATTRIBUTES)

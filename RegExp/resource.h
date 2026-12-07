@@ -187,6 +187,10 @@
 #define ID_HEX_32BYTES                  32849
 #define ID_OPTIONS_REPLACEREGEDIT       32850
 #define ID_OPTIONS_DARKMODE             32852
+#define ID_THEME_LIGHT                  32899
+#define ID_THEME_SYSTEM                 32900
+#define ID_EDIT_COPYASREGADD            32901
+#define ID_OPTIONS_PORTABLEMODE         32902
 #define ID_OPTIONS_ALLOWSINGLEINSTANCE  32853
 #define ID_FILE_UNLOADHIVE              32854
 #define ID_KEY_GOTO                     32857
@@ -227,7 +231,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        187
-#define _APS_NEXT_COMMAND_VALUE         32899
+#define _APS_NEXT_COMMAND_VALUE         32903
 #define _APS_NEXT_CONTROL_VALUE         1069
 #define _APS_NEXT_SYMED_VALUE           115
 #endif

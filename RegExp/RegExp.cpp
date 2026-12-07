@@ -13,10 +13,11 @@ CAppModule _Module;
 AppSettings _Settings;
 
 namespace {
-	// regedit.exe /s file.reg, run by scripts: import without any UI, like RegEdit
+	// TotalReg.exe /s file.reg (or regedit.exe /s), run by scripts: import without any UI, like RegEdit;
+	// the exit code is 0 if everything was imported
 	int ImportSilently(CString const& fileName) {
 		if (fileName.IsEmpty())
-			return 0;
+			return 1;
 		std::vector<RegFileKey> keys;
 		CString error;
 		if (!RegExportImport::Parse(fileName, keys, error))
@@ -82,7 +83,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE, _In_ LPWSTR lp
 
 	::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 	if (AppSettings::Get().Load(L"Software\\ScorpioSoftware\\TotalRegistry"))
-		WTLHelper::InitDarkMode(AppSettings::Get().DarkMode() ? DarkModeKind::Dark : DarkModeKind::Light);
+		WTLHelper::InitDarkMode(AppSettings::Get().IsDarkTheme() ? DarkModeKind::Dark : DarkModeKind::Light);
 	else 
 		WTLHelper::InitDarkMode();
 
@@ -91,7 +92,8 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE, _In_ LPWSTR lp
 	_Module.Term();
 	::CoUninitialize();
 
-	return 0;
+	// /s imports report failure in the exit code
+	return nRet;
 }
 
 

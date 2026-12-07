@@ -153,6 +153,7 @@ public:
 		COMMAND_ID_HANDLER(ID_EDIT_REDO, OnEditRedo)
 		COMMAND_ID_HANDLER(ID_COPY_FULLNAME, OnCopyFullKeyName)
 		COMMAND_ID_HANDLER(ID_COPY_NAME, OnCopyKeyName)
+		COMMAND_ID_HANDLER(ID_EDIT_COPYASREGADD, OnCopyAsRegAdd)
 		COMMAND_ID_HANDLER(ID_SEARCH_FINDALL, OnFindAll)
 		COMMAND_RANGE_HANDLER(ID_LOCATION_FIRST, ID_LOCATION_LAST, OnKnownLocation)
 		COMMAND_ID_HANDLER(ID_KEY_PERMISSIONS, OnKeyPermissions)
@@ -166,7 +167,11 @@ public:
 		COMMAND_ID_HANDLER(ID_FILE_DISCONNECT, OnDisconnectRemote)
 		COMMAND_ID_HANDLER(ID_APP_ABOUT, OnAbout)
 		COMMAND_ID_HANDLER(ID_OPTIONS_REPLACEREGEDIT, OnReplaceRegEdit)
-		COMMAND_ID_HANDLER(ID_OPTIONS_DARKMODE, OnDarkMode)
+		COMMAND_ID_HANDLER(ID_OPTIONS_DARKMODE, OnTheme)
+		COMMAND_ID_HANDLER(ID_OPTIONS_PORTABLEMODE, OnPortableMode)
+		COMMAND_ID_HANDLER(ID_THEME_LIGHT, OnTheme)
+		COMMAND_ID_HANDLER(ID_THEME_SYSTEM, OnTheme)
+		MESSAGE_HANDLER(WM_SETTINGCHANGE, OnSettingChange)
 		COMMAND_ID_HANDLER(ID_OPTIONS_ALLOWSINGLEINSTANCE, OnSingleInstance)
 		COMMAND_ID_HANDLER(ID_FILE_LOADHIVE, OnLoadHive)
 		COMMAND_ID_HANDLER(ID_FILE_UNLOADHIVE, OnUnloadHive)
@@ -283,6 +288,7 @@ private:
 	LRESULT OnTreeRefresh(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnCopyFullKeyName(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnCopyKeyName(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
+	LRESULT OnCopyAsRegAdd(WORD, WORD, HWND, BOOL&);
 	LRESULT OnKnownLocation(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnFindAll(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnKeyPermissions(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
@@ -295,7 +301,12 @@ private:
 	LRESULT OnLoadHive(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnUnloadHive(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnReplaceRegEdit(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
-	LRESULT OnDarkMode(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
+	LRESULT OnTheme(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
+	LRESULT OnPortableMode(WORD, WORD, HWND, BOOL&);
+	// TotalReg.ini next to the executable: if it exists, the settings are kept there instead of in the Registry
+	static CString GetIniPath();
+	LRESULT OnSettingChange(UINT, WPARAM, LPARAM, BOOL&);
+	void UpdateThemeUI();
 	LRESULT OnSingleInstance(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnGotoKey(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 	LRESULT OnGoToKeyExternal(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/);

@@ -2,6 +2,12 @@
 
 #include <Settings.h>
 #include "FindOptions.h"
+#include "WTLHelper.h"
+
+// Options / Theme
+enum class AppTheme {
+	Light, Dark, System
+};
 
 struct AppSettings : Settings {
 	BEGIN_SETTINGS(AppSettings)
@@ -16,7 +22,8 @@ struct AppSettings : Settings {
 		SETTING(ViewStatusBar, 1, SettingType::Bool);
 		SETTING(ReadOnly, 0, SettingType::Bool);
 		SETTING(ReplaceRegEdit, 0, SettingType::Bool);
-		SETTING(DarkMode, 0, SettingType::Bool);
+		// an AppTheme value (was a Bool: 0 light, 1 dark)
+		SETTING(DarkMode, (int)AppTheme::System, SettingType::Int32);
 		SETTING(SingleInstance, 0, SettingType::Bool);
 		SETTING(AutoRefresh, 0, SettingType::Bool);
 		SETTING(DecimalNumbers, 0, SettingType::Bool);
@@ -32,6 +39,12 @@ struct AppSettings : Settings {
 	DEF_SETTING(Find, FindOptions)
 	DEF_SETTING(ReplaceRegEdit, int)
 	DEF_SETTING(DarkMode, int)
+
+	// whether the theme in the settings is dark now
+	bool IsDarkTheme() const {
+		auto theme = (AppTheme)DarkMode();
+		return theme == AppTheme::Dark || (theme == AppTheme::System && WTLHelper::IsSystemInDarkMode());
+	}
 	DEF_SETTING(SingleInstance, int)
 	DEF_SETTING(AutoRefresh, int)
 	DEF_SETTING(DecimalNumbers, int)

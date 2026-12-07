@@ -11,6 +11,7 @@
 #include "RenameKeyCommand.h"
 #include "CopyKeyCommand.h"
 #include "CommandLine.h"
+#include "RegAddExport.h"
 #include "ClipboardHelper.h"
 #include "StringValueDlg.h"
 #include "ChangeValueCommand.h"
@@ -99,7 +100,7 @@ DWORD CMainFrame::OnSubItemPrePaint(int, LPNMCUSTOMDRAW cd) {
 	DWORD result = CDRF_SKIPPOSTPAINT;
 	if (!m_Highlights.empty() && IsHighlighted(m_Items[(int)cd->dwItemSpec])) {
 		// recently added or changed by auto refresh
-		lv->clrTextBk = AppSettings::Get().DarkMode() ? RGB(96, 76, 24) : RGB(255, 234, 160);
+		lv->clrTextBk = WTLHelper::IsDarkMode() ? RGB(96, 76, 24) : RGB(255, 234, 160);
 		result |= CDRF_NEWFONT;
 	}
 	if (GetColumnManager(m_List)->GetColumnTag<ColumnType>(lv->iSubItem) == ColumnType::Details) {
@@ -527,7 +528,8 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UISetCheck(ID_VIEW_DECIMALNUMBERS, AppSettings::Get().DecimalNumbers());
 	UISetCheck(ID_OPTIONS_REPLACEREGEDIT, AppSettings::Get().ReplaceRegEdit());
 	UpdateRegEditBridge();
-	UISetCheck(ID_OPTIONS_DARKMODE, AppSettings::Get().DarkMode());
+	UpdateThemeUI();
+	UISetCheck(ID_OPTIONS_PORTABLEMODE, ::GetFileAttributes(GetIniPath()) != INVALID_FILE_ATTRIBUTES);
 	UISetCheck(ID_OPTIONS_ALLOWSINGLEINSTANCE, AppSettings::Get().SingleInstance());
 	UISetCheck(ID_VIEW_ADDRESSBAR, AppSettings::Get().ViewAddressBar());
 	UISetCheck(ID_VIEW_TOOLBAR, AppSettings::Get().ViewToolBar());
@@ -539,7 +541,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	if (!AppSettings::Get().ViewStatusBar())
 		m_StatusBar.ShowWindow(SW_HIDE);
 
-	SetDarkMode(AppSettings::Get().DarkMode());
+	SetDarkMode(AppSettings::Get().IsDarkTheme());
 
 	auto lf = AppSettings::Get().Font();
 	if (lf.lfHeight) {
@@ -1450,6 +1452,38 @@ LRESULT CMainFrame::OnCopyFullKeyName(WORD, WORD, HWND, BOOL&) {
 	return 0;
 }
 
+LRESULT CMainFrame::OnCopyAsRegAdd(WORD, WORD, HWND, BOOL&) {
+	CString commands;
+	bool ok = true;
+	if (::GetFocus() == m_List && m_List.GetSelectedCount() > 0) {
+		auto path = GetFullNodePath(m_Tree.GetSelectedItem());
+		for (int index = -1; (index = m_List.GetNextItem(index, LVIS_SELECTED)) >= 0; ) {
+			auto& item = m_Items[index];
+			if (item.Type == REG_KEY_UP)
+				continue;
+			if (item.Key)
+				ok &= RegAddExport::AddKey(path.IsEmpty() ? item.Name : path + L"\\" + item.Name, commands);
+			else
+				ok &= RegAddExport::AddValue(path, item.Name, commands);
+		}
+	}
+	else {
+		ok = RegAddExport::AddKey(GetFullNodePath(m_Tree.GetSelectedItem()), commands);
+	}
+
+	if (commands.IsEmpty()) {
+		AtlMessageBox(m_hWnd, L"There is nothing to copy: reg.exe can't use keys in the real Registry (REGISTRY), or the key can't be opened.",
+			IDS_APP_TITLE, MB_ICONWARNING);
+		return 0;
+	}
+	ClipboardHelper::CopyText(m_hWnd, commands);
+	int lines = 0;
+	for (int i = 0; i < commands.GetLength(); i++)
+		lines += commands[i] == L'\n';
+	SetStatusText(std::format(L"Copied {} command line(s){}", lines, ok ? L"" : L"; some items could not be read").c_str());
+	return 0;
+}
+
 LRESULT CMainFrame::OnCopyKeyName(WORD, WORD, HWND, BOOL&) {
 	CString text;
 	m_Tree.GetItemText(m_Tree.GetSelectedItem(), text);
@@ -1907,14 +1941,79 @@ void CMainFrame::UpdateRegEditBridge() {
 	}
 }
 
-LRESULT CMainFrame::OnDarkMode(WORD, WORD id, HWND, BOOL&) {
+LRESULT CMainFrame::OnTheme(WORD, WORD id, HWND, BOOL&) {
+	auto theme = id == ID_THEME_LIGHT ? AppTheme::Light : id == ID_OPTIONS_DARKMODE ? AppTheme::Dark : AppTheme::System;
 	auto& settings = AppSettings::Get();
-	bool dark = !settings.DarkMode();
-	settings.DarkMode(dark);
+	settings.DarkMode((int)theme);
 	settings.Save();
-	SetDarkMode(dark);
-	UISetCheck(id, dark);
+	SetDarkMode(settings.IsDarkTheme());
+	UpdateThemeUI();
 
+	return 0;
+}
+
+CString CMainFrame::GetIniPath() {
+	WCHAR path[MAX_PATH];
+	::GetModuleFileName(nullptr, path, _countof(path));
+	CString ini(path);
+	return ini.Left(ini.ReverseFind(L'.')) + L".ini";
+}
+
+LRESULT CMainFrame::OnPortableMode(WORD, WORD id, HWND, BOOL&) {
+	static PCWSTR const registryPath = L"Software\\ScorpioSoftware\\TotalRegistry";
+	auto ini = GetIniPath();
+	auto& settings = AppSettings::Get();
+	bool portable = ::GetFileAttributes(ini) != INVALID_FILE_ATTRIBUTES;
+	if (!portable) {
+		// the folder must be writable (under Program Files it isn't, unless running elevated)
+		wil::unique_hfile hFile(::CreateFile(ini, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+		if (!hFile) {
+			DisplayError(L"Failed to create " + ini + L". Portable mode needs a folder you can write to");
+			return 0;
+		}
+		hFile.reset();
+		// from now on settings are saved to the file (on exit, too)
+		if (!settings.SaveToFile(ini) || !m_Locations.SaveToFile(ini) || !settings.LoadFromFile(ini)) {
+			DisplayError(L"Failed to write the settings to " + ini);
+			::DeleteFile(ini);
+			return 0;
+		}
+		AtlMessageBox(m_hWnd, (PCWSTR)(L"Settings are now kept in " + ini + L" instead of the Registry."),
+			IDS_APP_TITLE, MB_ICONINFORMATION);
+	}
+	else {
+		if (!settings.SaveToKey(registryPath) || !m_Locations.SaveToRegistry(registryPath)) {
+			DisplayError(L"Failed to write the settings to the Registry");
+			return 0;
+		}
+		settings.LoadFromKey(registryPath);
+		if (!::DeleteFile(ini)) {
+			DisplayError(L"Failed to delete " + ini + L"; while it exists, settings are read from it at startup");
+			return 0;
+		}
+		AtlMessageBox(m_hWnd, L"Settings are now kept in the Registry (HKEY_CURRENT_USER\\Software\\ScorpioSoftware\\TotalRegistry).",
+			IDS_APP_TITLE, MB_ICONINFORMATION);
+	}
+	UISetCheck(id, ::GetFileAttributes(ini) != INVALID_FILE_ATTRIBUTES);
+	return 0;
+}
+
+void CMainFrame::UpdateThemeUI() {
+	auto theme = (AppTheme)AppSettings::Get().DarkMode();
+	UISetCheck(ID_THEME_LIGHT, theme == AppTheme::Light);
+	UISetCheck(ID_OPTIONS_DARKMODE, theme == AppTheme::Dark);
+	UISetCheck(ID_THEME_SYSTEM, theme == AppTheme::System);
+}
+
+LRESULT CMainFrame::OnSettingChange(UINT, WPARAM, LPARAM lp, BOOL& handled) {
+	handled = FALSE;
+	// Windows' light/dark setting changed
+	if (lp && ::wcscmp(reinterpret_cast<PCWSTR>(lp), L"ImmersiveColorSet") == 0
+		&& (AppTheme)AppSettings::Get().DarkMode() == AppTheme::System) {
+		bool dark = AppSettings::Get().IsDarkTheme();
+		if (dark != WTLHelper::IsDarkMode())
+			SetDarkMode(dark);
+	}
 	return 0;
 }
 
@@ -3147,6 +3246,7 @@ void CMainFrame::UpdateUI() {
 		UIEnable(ID_EDIT_CUT, !m_ReadOnly && properKey);
 		UIEnable(ID_EDIT_RENAME, !m_ReadOnly && properKey);
 		UIEnable(ID_EDIT_COPY, properKey);
+		UIEnable(ID_EDIT_COPYASREGADD, (node & NodeType::Key) == NodeType::Key);
 		bool allowPaste = !m_ReadOnly && !m_Clipboard.Items.empty() && (node & NodeType::Key) == NodeType::Key;
 		UIEnable(ID_EDIT_PASTE, allowPaste);
 		ATLTRACE(L"Allow paste: %d\n", (int)allowPaste);
@@ -3157,6 +3257,7 @@ void CMainFrame::UpdateUI() {
 		UIEnable(ID_EDIT_DELETE, !m_ReadOnly && listItem >= 0);
 		UIEnable(ID_EDIT_CUT, !m_ReadOnly && listItem >= 0);
 		UIEnable(ID_EDIT_COPY, listItem >= 0);
+		UIEnable(ID_EDIT_COPYASREGADD, listItem >= 0 && m_Items[listItem].Type != REG_KEY_UP);
 		UIEnable(ID_KEY_PERMISSIONS, listItem >= 0 && m_Items[listItem].Key && m_Items[listItem].Type != REG_KEY_UP);
 		UIEnable(ID_EDIT_RENAME, !m_ReadOnly && listItem >= 0);
 		UIEnable(ID_EDIT_PASTE, !m_Clipboard.Items.empty());

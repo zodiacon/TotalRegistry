@@ -48,6 +48,9 @@
     <ClCompile Include="..\RegExp\LocationManager.cpp">
       <Filter>App Sources</Filter>
     </ClCompile>
+    <ClCompile Include="..\RegExp\RegAddExport.cpp">
+      <Filter>App Sources</Filter>
+    </ClCompile>
     <ClCompile Include="..\RegExp\RegExportImport.cpp">
       <Filter>App Sources</Filter>
     </ClCompile>
@@ -79,6 +82,9 @@
       <Filter>App Sources</Filter>
     </ClCompile>
     <ClCompile Include="CommandLineTests.cpp">
+      <Filter>Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="RegAddExportTests.cpp">
       <Filter>Tests</Filter>
     </ClCompile>
     <ClCompile Include="CopyTests.cpp">

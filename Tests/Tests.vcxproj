@@ -111,6 +111,7 @@
     <ClCompile Include="..\RegExp\KeyBackup.cpp" />
     <ClCompile Include="..\RegExp\KeyWatcher.cpp" />
     <ClCompile Include="..\RegExp\LocationManager.cpp" />
+    <ClCompile Include="..\RegExp\RegAddExport.cpp" />
     <ClCompile Include="..\RegExp\RegExportImport.cpp" />
     <ClCompile Include="..\RegExp\Registry.cpp" />
     <ClCompile Include="..\RegExp\RegistryKey.cpp" />
@@ -124,6 +125,7 @@
     <!-- tests -->
     <ClCompile Include="CommandLineTests.cpp" />
     <ClCompile Include="CopyTests.cpp" />
+    <ClCompile Include="RegAddExportTests.cpp" />
     <ClCompile Include="KeyBackupTests.cpp" />
     <ClCompile Include="KeyWatcherTests.cpp" />
     <ClCompile Include="KeyInfoTests.cpp" />

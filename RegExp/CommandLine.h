@@ -10,7 +10,7 @@ struct CommandLine {
 	CString StartKey;
 	// a .reg file to import: regedit.exe file.reg (double-clicking a .reg file), or TotalReg.exe file.reg
 	CString ImportFile;
-	// regedit.exe /s file.reg: import without asking, and exit
+	// TotalReg.exe /s file.reg or regedit.exe /s file.reg: import without asking, and exit (exit code 0 on success)
 	bool Silent{ false };
 	// started in place of regedit.exe
 	bool AsRegEdit{ false };

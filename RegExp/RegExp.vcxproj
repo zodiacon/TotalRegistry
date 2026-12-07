@@ -399,6 +399,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="QuickFilterBar.h" />
     <ClInclude Include="RegExp.h" />
+    <ClInclude Include="RegAddExport.h" />
     <ClInclude Include="RegEditBridge.h" />
     <ClInclude Include="RegExportImport.h" />
     <ClInclude Include="Registry.h" />
@@ -464,6 +465,7 @@
     </ClCompile>
     <ClCompile Include="QuickFilterBar.cpp" />
     <ClCompile Include="RegExp.cpp" />
+    <ClCompile Include="RegAddExport.cpp" />
     <ClCompile Include="RegEditBridge.cpp" />
     <ClCompile Include="RegExportImport.cpp" />
     <ClCompile Include="Registry.cpp" />

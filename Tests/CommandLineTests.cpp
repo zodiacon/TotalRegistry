@@ -29,6 +29,22 @@ TEST_CASE("Command line: TotalReg with a .reg file", "[cmdline]") {
 	CHECK(args.StartKey.IsEmpty());
 }
 
+TEST_CASE("Command line: TotalReg /s imports silently", "[cmdline]") {
+	auto args = CommandLine::Parse(L"/s \"C:\\My Files\\settings.reg\"");
+	CHECK(args.Silent);
+	CHECK(args.ImportFile == L"C:\\My Files\\settings.reg");
+	CHECK(args.StartKey.IsEmpty());
+	CHECK_FALSE(args.AsRegEdit);
+
+	args = CommandLine::Parse(L"-S settings.reg");
+	CHECK(args.Silent);
+	CHECK(args.ImportFile == L"settings.reg");
+
+	args = CommandLine::Parse(L"/s");
+	CHECK(args.Silent);
+	CHECK(args.ImportFile.IsEmpty());
+}
+
 TEST_CASE("Command line: started in place of RegEdit", "[cmdline]") {
 	auto args = CommandLine::Parse(L"\"C:\\Windows\\regedit.exe\"");
 	CHECK(args.AsRegEdit);
